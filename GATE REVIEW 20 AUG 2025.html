@@ -1,0 +1,4149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Gate Progress Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet"/>
+    <style>
+        :root {
+            --primary: #1a3a6c;
+            --secondary: #2c5aa0;
+            --accent: #ff6b00;
+            --light: #f5f7fa;
+            --dark: #333;
+            --success: #4caf50;
+            --in-progress: #ffc107;
+            --not-started: #f44336;
+            --not-applicable: #9e9e9e;
+            --gray: #e0e0e0;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #e4edf9 100%);
+            color: var(--dark);
+            line-height: 1.6;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        header {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            padding: 25px 30px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.15);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        header::before {
+            content: "";
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0) 70%);
+            transform: rotate(30deg);
+        }
+        
+        .project-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+            position: relative;
+            z-index: 2;
+        }
+        
+        .project-title {
+            flex: 1;
+        }
+        
+        .project-title h1 {
+            font-size: 28px;
+            margin-bottom: 8px;
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .project-title input {
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid rgba(255,255,255,0.5);
+            color: white;
+            font-size: 28px;
+            font-weight: bold;
+            padding: 5px 10px;
+            width: 100%;
+            max-width: 500px;
+        }
+        
+        .project-title input:focus {
+            outline: none;
+            border-bottom: 2px solid white;
+        }
+        
+        .project-title h2 {
+            font-size: 20px;
+            font-weight: 400;
+            opacity: 0.9;
+        }
+        
+        .project-meta {
+            text-align: right;
+            background: rgba(255, 255, 255, 0.15);
+            padding: 12px 20px;
+            border-radius: 10px;
+            backdrop-filter: blur(5px);
+        }
+        
+        .project-meta p {
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .project-actions {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+        }
+        
+        .project-category {
+            background: rgba(255, 255, 255, 0.25);
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .project-category:hover {
+            background: rgba(255, 255, 255, 0.4);
+        }
+        
+        .category-selector {
+            display: none;
+            position: absolute;
+            background: white;
+            border-radius: 8px;
+            padding: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 10;
+        }
+        
+        .category-option {
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .category-option:hover {
+            background: #f0f7ff;
+        }
+        
+        .date {
+            background: rgba(255, 255, 255, 0.25);
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 14px;
+            display: inline-block;
+            font-weight: 500;
+        }
+        
+        .verdict-banner {
+            background: linear-gradient(90deg, var(--success), #3d8b40);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 10px;
+            margin: 20px 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        
+        .verdict-fail {
+            background: linear-gradient(90deg, var(--not-started), #d32f2f);
+        }
+        
+        .verdict-conditional {
+            background: linear-gradient(90deg, var(--in-progress), #e0a800);
+        }
+        
+        .verdict-content {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            font-size: 18px;
+        }
+        
+        .verdict-content i {
+            font-size: 28px;
+        }
+        
+        .verdict-percentage {
+            background: rgba(255,255,255,0.2);
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-size: 20px;
+            font-weight: bold;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+            gap: 20px;
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+        
+        .gate-selector {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        
+        .gate-btn {
+            background: white;
+            border: 2px solid var(--primary);
+            color: var(--primary);
+            padding: 10px 20px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+            box-shadow: 0 3px 6px rgba(0, 0, 0, 0.1);
+            font-size: 14px;
+        }
+        
+        .gate-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 12px rgba(0, 0, 0, 0.15);
+        }
+        
+        .gate-btn.active {
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 4px 8px rgba(26, 58, 108, 0.3);
+        }
+        
+        .action-btns {
+            display: flex;
+            gap: 15px;
+        }
+        
+        .btn {
+            padding: 12px 24px;
+            border-radius: 8px;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 16px;
+            box-shadow: 0 3px 6px rgba(0, 0, 0, 0.1);
+        }
+        
+        .btn-primary {
+            background: var(--accent);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #e65c00;
+            transform: translateY(-3px);
+            box-shadow: 0 5px 12px rgba(230, 92, 0, 0.25);
+        }
+        
+        .btn-secondary {
+            background: white;
+            border: 2px solid var(--primary);
+            color: var(--primary);
+        }
+        
+        .btn-secondary:hover {
+            background: var(--light);
+            transform: translateY(-3px);
+        }
+        
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 30px;
+            margin-bottom: 40px;
+            align-items: start;
+        }
+        
+        @media (min-width: 992px) {
+            .dashboard {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+        
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.08);
+            transition: transform 0.3s;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .card h3 {
+            color: var(--primary);
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f4f8;
+            font-size: 22px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .card h3 i {
+            color: var(--accent);
+        }
+        
+        .chart-container {
+            height: 300px;
+            position: relative;
+            margin: 0 auto;
+            width: 100%;
+        }
+        
+        .chart-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .chart-type-btn {
+            padding: 8px 15px;
+            border-radius: 5px;
+            background: #f0f4f8;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        
+        .chart-type-btn.active {
+            background: var(--primary);
+            color: white;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .stat-card {
+            text-align: center;
+            padding: 15px;
+            border-radius: 12px;
+            color: white;
+            font-weight: 600;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s;
+        }
+        
+        .stat-card:hover {
+            transform: scale(1.03);
+        }
+        
+        .stat-card.completed {
+            background: linear-gradient(135deg, var(--success), #3d8b40);
+        }
+        
+        .stat-card.in-progress {
+            background: linear-gradient(135deg, var(--in-progress), #e0a800);
+        }
+        
+        .stat-card.not-started {
+            background: linear-gradient(135deg, var(--not-started), #d32f2f);
+        }
+        
+        .stat-card.not-applicable {
+            background: linear-gradient(135deg, var(--not-applicable), #757575);
+        }
+        
+        .stat-value {
+            font-size: 28px;
+            margin: 10px 0;
+            font-weight: 700;
+        }
+        
+        .task-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        
+        .task-table th, .task-table td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid #f0f4f8;
+        }
+        
+        .task-table th {
+            background-color: var(--primary);
+            color: white;
+            font-weight: 600;
+        }
+        
+        .task-table tr:nth-child(even) {
+            background-color: #fafcff;
+        }
+        
+        .task-table tr:hover {
+            background-color: #f0f7ff;
+        }
+        
+        .status-badge {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            display: inline-block;
+            min-width: 110px;
+            text-align: center;
+            transition: all 0.2s;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .status-badge:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+        
+        .status-completed {
+            background-color: rgba(76, 175, 80, 0.15);
+            color: var(--success);
+            border: 1px solid rgba(76, 175, 80, 0.3);
+        }
+        
+        .status-not-started {
+            background-color: rgba(244, 67, 54, 0.15);
+            color: var(--not-started);
+            border: 1px solid rgba(244, 67, 54, 0.3);
+        }
+        
+        .status-in-progress {
+            background-color: rgba(255, 193, 7, 0.15);
+            color: #c79100;
+            border: 1px solid rgba(255, 193, 7, 0.3);
+        }
+        
+        .status-not-applicable {
+            background-color: rgba(158, 158, 158, 0.15);
+            color: #616161;
+            border: 1px solid rgba(158, 158, 158, 0.3);
+        }
+        
+        .action-cell {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .action-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: var(--secondary);
+            font-size: 16px;
+            transition: all 0.3s;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .action-btn:hover {
+            background: rgba(44, 90, 160, 0.1);
+            color: var(--accent);
+            transform: scale(1.1);
+        }
+        
+        .progress-bar {
+            height: 12px;
+            background-color: #e0e0e0;
+            border-radius: 6px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--success), var(--accent));
+            border-radius: 6px;
+            transition: width 0.7s ease-in-out;
+        }
+        
+        .overall-progress {
+            margin: 25px 0;
+            padding: 20px;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.08);
+        }
+        
+        .overall-progress h3 {
+            color: var(--primary);
+            margin-bottom: 15px;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .overall-stats {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        
+        .overall-stats > div {
+            background: #f5f9ff;
+            padding: 12px 15px;
+            border-radius: 8px;
+            min-width: 150px;
+            font-size: 16px;
+        }
+        
+        .overall-stats strong {
+            font-size: 20px;
+            color: var(--primary);
+        }
+        
+        .add-task-form {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.08);
+            margin-top: 25px;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 600;
+            color: var(--dark);
+            font-size: 15px;
+        }
+        
+        .form-control {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e7ff;
+            border-radius: 6px;
+            font-size: 15px;
+            transition: border 0.3s;
+        }
+        
+        .form-control:focus {
+            outline: none;
+            border-color: var(--secondary);
+            box-shadow: 0 0 0 3px rgba(44, 90, 160, 0.1);
+        }
+        
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 15px;
+        }
+        
+        @media (min-width: 768px) {
+            .form-row {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+        
+        /* Gate Certificate Styles */
+        .certificate-card {
+            margin-top: 30px;
+            background: #ffffff;
+            border: 2px solid var(--primary);
+            border-radius: 10px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+        
+        .certificate-header {
+            text-align: center;
+            margin-bottom: 25px;
+            color: var(--primary);
+            border-bottom: 2px solid var(--primary);
+            padding-bottom: 15px;
+        }
+        
+        .decision-section {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 25px;
+            padding: 15px;
+            background: #f8f9ff;
+            border-radius: 8px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        
+        .decision-options {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        
+        .decision-option {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .signature-section {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        
+        .signature-field {
+            min-width: 180px;
+            flex: 1;
+        }
+        
+        .actions-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+        }
+        
+        .actions-table th, .actions-table td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+        
+        .actions-table th {
+            background-color: var(--primary);
+            color: white;
+        }
+        
+        .priority-high {
+            background-color: #ffebee;
+            color: #c62828;
+            font-weight: bold;
+        }
+        
+        .priority-medium {
+            background-color: #fff8e1;
+            color: #f57f17;
+            font-weight: bold;
+        }
+        
+        .priority-low {
+            background-color: #e8f5e9;
+            color: #2e7d32;
+            font-weight: bold;
+        }
+        
+        .confirmation-section {
+            margin: 25px 0;
+            padding: 15px;
+            background: #f0f7ff;
+            border-radius: 8px;
+        }
+        
+        .confirmation-note {
+            font-size: 14px;
+            color: #666;
+            margin-top: 8px;
+            font-style: italic;
+        }
+        
+        .print-container {
+            display: none;
+            background: white;
+            width: 100%;
+            max-width: 1200px;
+            padding: 20px;
+        }
+        
+        .action-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        
+        .btn-sm {
+            padding: 8px 16px;
+            font-size: 14px;
+        }
+        
+        .priority-high {
+            background-color: #ffebee;
+            color: #c62828;
+        }
+        
+        .priority-medium {
+            background-color: #fff8e1;
+            color: #f57f17;
+        }
+        
+        .priority-low {
+            background-color: #e8f5e9;
+            color: #2e7d32;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal-content {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .modal-header h3 {
+            color: var(--primary);
+            font-size: 22px;
+        }
+        
+        .close-modal {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #777;
+        }
+        
+        .checkbox-group {
+            margin: 15px 0;
+        }
+        
+        .checkbox-item {
+            margin-bottom: 12px;
+        }
+        
+        .checkbox-item label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        
+        .checkbox-item input {
+            width: 18px;
+            height: 18px;
+        }
+        
+        .paper-options {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 15px;
+            margin: 20px 0;
+        }
+        
+        @media (min-width: 768px) {
+            .paper-options {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+        
+        .paper-option-group {
+            background: #f5f9ff;
+            padding: 15px;
+            border-radius: 8px;
+        }
+        
+        .paper-option-group h4 {
+            margin-bottom: 12px;
+            color: var(--primary);
+        }
+        
+        .radio-options {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .radio-option {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            margin-top: 20px;
+        }
+        
+        footer {
+            text-align: center;
+            padding: 25px;
+            margin-top: 25px;
+            color: #777;
+            font-size: 15px;
+            border-top: 1px solid #e0e7ff;
+        }
+        
+        .print-only {
+            display: none;
+        }
+        
+        .form-actions {
+            display: flex;
+            gap: 12px;
+            margin-top: 10px;
+        }
+        
+        /* Task container improvements */
+        .task-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+        
+        .task-table-container {
+            flex: 1;
+            min-height: 300px;
+            overflow: auto;
+            margin-bottom: 12px;
+        }
+        
+        /* Print optimization */
+        @media print {
+            body {
+                background: white;
+                padding: 0;
+            }
+            
+            .container {
+                padding: 10px;
+                max-width: 100%;
+            }
+            
+            .btn, .gate-btn:not(.active), .add-task-form, .action-cell, 
+            .edit-task-form, .modal, .print-hide {
+                display: none;
+            }
+            
+            .print-only {
+                display: block;
+                text-align: center;
+                margin-bottom: 15px;
+                font-weight: bold;
+                color: var(--primary);
+                font-size: 22px;
+            }
+            
+            .card {
+                box-shadow: none;
+                border: 1px solid #ddd;
+                padding: 15px;
+            }
+            
+            .task-table {
+                box-shadow: none;
+            }
+            
+            .progress-bar {
+                height: 10px;
+            }
+            
+            .overall-progress {
+                box-shadow: none;
+                border: 1px solid #ddd;
+            }
+            
+            .certificate-card {
+                border: 2px solid #000;
+                box-shadow: none;
+            }
+            
+            /* Page break styles */
+            .page-section {
+                page-break-before: always;
+                page-break-after: always;
+                margin-bottom: 0;
+            }
+            
+            .page-section:first-child {
+                page-break-before: avoid;
+            }
+            
+            /* A4 Portrait */
+            @page {
+                size: A4 portrait;
+                margin: 1cm;
+            }
+        }
+        
+        /* Page sections for printing */
+        .page-section {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 25px;
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.08);
+        }
+        
+        /* Toast notifications */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--primary);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 8px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            z-index: 1000;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.3s ease;
+        }
+        
+        .toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        /* Print button styling */
+        .print-section-btn {
+            margin-top: 15px;
+            background: var(--success);
+            color: white;
+        }
+        
+        .print-section-btn:hover {
+            background: #3d8b40;
+        }
+        
+        /* Logo styling */
+        .project-logo {
+            height: 45px;
+            width: auto;
+            object-fit: contain;
+            background-color: rgba(255, 255, 255, 0.2);
+            padding: 5px;
+            border-radius: 5px;
+        }
+        
+        /* Dropdown styles */
+        .category-dropdown {
+            background: rgba(255, 255, 255, 0.25);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            padding: 8px 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+            min-width: 100px;
+        }
+        
+        .category-dropdown:hover {
+            background: rgba(255, 255, 255, 0.4);
+        }
+        
+        .category-dropdown option {
+            background: var(--primary);
+            color: white;
+        }
+        
+        /* Project item in selection modal */
+        .project-item {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .project-item:hover {
+            background-color: #f5f9ff;
+        }
+        
+        /* Attendees table action buttons */
+        .attendee-actions {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+        }
+        
+        .attendee-actions .action-btn {
+            font-size: 14px;
+            width: 28px;
+            height: 28px;
+        }
+        
+        /* Document upload styles */
+        .document-upload {
+            margin-top: 10px;
+            padding: 10px;
+            border: 2px dashed #e0e7ff;
+            border-radius: 8px;
+            background: #f8faff;
+        }
+        
+        .document-list {
+            margin-top: 10px;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+        
+        .document-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .document-item:last-child {
+            border-bottom: none;
+        }
+        
+        .document-actions {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .document-link {
+            color: var(--secondary);
+            text-decoration: none;
+            cursor: pointer;
+        }
+        
+        .document-link:hover {
+            text-decoration: underline;
+        }
+        
+        /* Undo/redo buttons */
+        .undo-redo-btns {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        /* Document preview modal */
+        .document-preview-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .document-preview-content {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            max-width: 90%;
+            max-height: 90vh;
+            overflow: auto;
+        }
+        
+        .document-preview-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .document-preview-body {
+            max-width: 100%;
+            max-height: 80vh;
+            overflow: auto;
+        }
+        
+        .document-preview-body img {
+            max-width: 100%;
+            height: auto;
+        }
+        
+        /* Login modal styles */
+        .login-modal {
+            display: flex;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .login-content {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            max-width: 400px;
+            width: 90%;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+        
+        .login-header {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+        
+        .login-header h2 {
+            color: var(--primary);
+            margin-bottom: 10px;
+        }
+        
+        .login-form .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .login-form label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: var(--dark);
+        }
+        
+        .login-form input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e7ff;
+            border-radius: 6px;
+            font-size: 16px;
+        }
+        
+        .login-form button {
+            width: 100%;
+            padding: 12px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        
+        .login-form button:hover {
+            background: var(--secondary);
+        }
+        
+        /* User management styles */
+        .user-management {
+            margin-top: 20px;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+        
+        .user-list {
+            margin-top: 15px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .user-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .user-item:hover {
+            background-color: #f5f9ff;
+        }
+        
+        .user-info {
+            flex: 1;
+        }
+        
+        .user-actions {
+            display: flex;
+            gap: 8px;
+        }
+        
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            .project-logo {
+                height: 40px;
+            }
+            
+            .project-title h1 {
+                font-size: 24px;
+            }
+            
+            .project-title input {
+                font-size: 24px;
+            }
+            
+            .project-title h2 {
+                font-size: 18px;
+            }
+            
+            .verdict-content {
+                font-size: 16px;
+            }
+            
+            .verdict-percentage {
+                font-size: 18px;
+            }
+            
+            .gate-selector {
+                gap: 8px;
+            }
+            
+            .gate-btn {
+                padding: 8px 15px;
+                font-size: 12px;
+            }
+            
+            .btn {
+                padding: 10px 18px;
+                font-size: 14px;
+            }
+            
+            .card h3 {
+                font-size: 20px;
+            }
+            
+            .stat-value {
+                font-size: 24px;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .project-logo {
+                height: 35px;
+            }
+            
+            .project-title h1 {
+                font-size: 20px;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 5px;
+            }
+            
+            .project-title input {
+                font-size: 20px;
+                width: 100%;
+            }
+            
+            .project-meta {
+                text-align: left;
+                width: 100%;
+            }
+            
+            .project-actions {
+                flex-direction: column;
+            align-items: flex-start;
+            }
+            
+            .verdict-content {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+            
+            .verdict-percentage {
+                margin-top: 10px;
+                width: 100%;
+                text-align: center;
+            }
+            
+            .controls {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            
+            .action-btns {
+                width: 100%;
+                justify-content: space-between;
+            }
+            
+            .btn {
+                width: 100%;
+                justify-content: center;
+            }
+            
+            .decision-options {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            
+            .signature-section {
+                flex-direction: column;
+            }
+            
+            .signature-field {
+                width: 100%;
+            }
+        }
+        
+        /* Task selection checkbox */
+        .task-select-checkbox {
+            margin-right: 10px;
+        }
+        
+        /* Bulk actions toolbar */
+        .bulk-actions {
+            display: none;
+            background: #f0f7ff;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .bulk-actions.visible {
+            display: flex;
+        }
+        
+        /* User role badges */
+        .role-badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        
+        .role-admin {
+            background-color: #ffebee;
+            color: #c62828;
+        }
+        
+        .role-ops {
+            background-color: #e3f2fd;
+            color: #1565c0;
+        }
+        
+        .role-pm {
+            background-color: #e8f5e9;
+            color: #2e7d32;
+        }
+    </style>
+</head>
+<body>
+    <!-- Login Modal -->
+    <div class="login-modal" id="loginModal">
+        <div class="login-content">
+            <div class="login-header">
+                <h2>Gate Review System</h2>
+                <p>Please log in to continue</p>
+            </div>
+            <form class="login-form" id="loginForm">
+                <div class="form-group">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" placeholder="Enter your username" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" placeholder="Enter your password" required>
+                </div>
+                <button type="submit">Log In</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="container" id="mainContainer" style="display: none;">
+        <!-- Page 1: Project Status to Gate Information -->
+        <div class="page-section">
+            <header>
+                <div class="project-info">
+                    <div class="project-title">
+                        <h1>
+                            <img src="C:\Users\Khangwelo.Mawela\Desktop\GATE REVIEW\babcock_logo.png.png" 
+                                 class="project-logo" 
+                                 alt="Babcock Logo">
+                            <input class="project-name-input" id="projectName" type="text" value="BABCOCK NTUTHUKO PROJECT"/>
+                        </h1>
+                        <h2>GATE PROGRESS DASHBOARD</h2>
+                    </div>
+                    <div class="project-meta">
+                        <div class="project-actions">
+                            <button class="btn btn-primary" id="saveProjectBtn">
+                                <i class="fas fa-save"></i> Save Project
+                            </button>
+                            <button class="btn btn-secondary" id="loadProjectBtn">
+                                <i class="fas fa-folder-open"></i> Load Project
+                            </button>
+                            <button class="btn btn-secondary" id="newProjectBtn">
+                                <i class="fas fa-plus"></i> New Project
+                            </button>
+                            <button class="btn btn-secondary" id="exportProjectBtn">
+                                <i class="fas fa-file-export"></i> Export
+                            </button>
+                            <button class="btn btn-secondary" id="userManagementBtn">
+                                <i class="fas fa-users"></i> User Management
+                            </button>
+                            <button class="btn btn-secondary" id="logoutBtn">
+                                <i class="fas fa-sign-out-alt"></i> Logout
+                            </button>
+                            <input type="file" id="importProjectInput" accept=".json" style="display: none;">
+                        </div>
+                        
+                        <p>
+                            Project Category: 
+                            <select id="projectCategory" class="category-dropdown">
+                                <option value="A">Category A</option>
+                                <option value="B">Category B</option>
+                                <option value="C" selected>Category C</option>
+                                <option value="D">Category D</option>
+                                <option value="E">Category E</option>
+                            </select>
+                        </p>
+                        <p class="date">As of: <span id="currentDate">July 7, 2025</span></p>
+                    </div>
+                </div>
+            </header>
+            
+            <!-- Verdict Banner -->
+            <div class="verdict-banner" id="verdictBanner">
+                <div class="verdict-content">
+                    <i class="fas fa-trophy"></i>
+                    <div>
+                        <strong>Project Status:</strong>
+                        <span id="verdictText">All gates passed successfully!</span>
+                    </div>
+                </div>
+                <div class="verdict-percentage" id="verdictPercentage">95%</div>
+            </div>
+            
+            <div class="controls">
+                <div class="gate-selector">
+                    <div class="gate-btn active" data-gate="5">📋 GATE 5 (HANDOVER)</div>
+                    <div class="gate-btn" data-gate="6">🛠 GATE 6 (DELIVERY INITIATION)</div>
+                    <div class="gate-btn" data-gate="7">🔧 GATE 7 (DEFINE)</div>
+                    <div class="gate-btn" data-gate="8">🧪 GATE 8 (MOBILISATION)</div>
+                    <div class="gate-btn" data-gate="8.1">✅ GATE 8.1 (EXECUTION)</div>
+                    <div class="gate-btn" data-gate="9">📦 GATE 9 (CLOSE-OUT)</div>
+                </div>
+                <div class="action-btns">
+                    <button class="btn btn-primary" id="printAllBtn">
+                        <i class="fas fa-file-pdf"></i> Export All Pages
+                    </button>
+                    <button class="btn btn-secondary" id="undoBtn" title="Undo">
+                        <i class="fas fa-undo"></i>
+                    </button>
+                    <button class="btn btn-secondary" id="redoBtn" title="Redo">
+                        <i class="fas fa-redo"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="print-only">
+                Babcock Ntuthuko Project - Gate Progress Report
+            </div>
+            
+            <div class="overall-progress">
+                <h3><i class="fas fa-chart-line"></i> Overall Project Progress</h3>
+                <div class="overall-stats">
+                    <div>Total Tasks: <strong id="totalTasks">72</strong></div>
+                    <div>Completed: <strong id="completedTasks">68</strong></div>
+                    <div>In Progress: <strong id="inProgressTasks">3</strong></div>
+                    <div>Not Started: <strong id="notStartedTasks">1</strong></div>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="overallProgressBar" style="width: 95%"></div>
+                </div>
+                <div style="text-align: right; margin-top: 10px; font-size: 16px;">
+                    <strong id="overallPercentage">95%</strong> Complete
+                </div>
+            </div>
+            
+            <div class="card">
+                <h3><i class="fas fa-info-circle"></i> Gate Information</h3>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="gateNumber">Gate Number</label>
+                        <input class="form-control" id="gateNumber" type="text" value="5"/>
+                    </div>
+                    <div class="form-group">
+                        <label for="projectNameInput">Project Name</label>
+                        <input class="form-control" id="projectNameInput" type="text" value="BABCOCK NTUTHUKO PROJECT"/>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="bidManager">Bid/Project Manager</label>
+                        <input class="form-control" id="bidManager" type="text" value="Will"/>
+                    </div>
+                    <div class="form-group">
+                        <label for="dateOfGate">Date of Gate</label>
+                        <input class="form-control" id="dateOfGate" type="date" value="2025-06-26"/>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="gateChairperson">Gate Chairperson</label>
+                        <input class="form-control" id="gateChairperson" type="text" value="Thapelo"/>
+                    </div>
+                    <div class="form-group">
+                        <label for="projectCategoryField">Project Categorisation</label>
+                        <select class="form-control" id="projectCategoryField" style="background-color: gold;">
+                            <option value="A">Category A</option>
+                            <option value="B">Category B</option>
+                            <option value="C" selected>Category C</option>
+                            <option value="D">Category D</option>
+                            <option value="E">Category E</option>
+                        </select>
+                    </div>
+                </div>
+                <h4 style="margin-top: 15px;">Gate Attendees</h4>
+                <table class="task-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Role</th>
+                            <th style="width: 100px; text-align: center;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td contenteditable="true">John Smith</td>
+                            <td contenteditable="true">Project Lead</td>
+                            <td class="attendee-actions">
+                                <button class="action-btn delete-attendee" title="Delete Attendee">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td contenteditable="true">Sarah Johnson</td>
+                            <td contenteditable="false">Quality Manager</td>
+                            <td class="attendee-actions">
+                                <button class="action-btn delete-attendee" title="Delete Attendee">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td contenteditable="true">Mike Williams</td>
+                            <td contenteditable="true">Safety Officer</td>
+                            <td class="attendee-actions">
+                                <button class="action-btn delete-attendee" title="Delete Attendee">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <button class="form-control" id="addGateInfoAttendeeBtn" style="margin-top: 10px; background-color: #1a3a6c; color: white; border: none; padding: 10px; border-radius: 5px; cursor: pointer;">
+                    ➕ Add Gate Attendee
+                </button>
+            </div>
+            
+            <button class="btn btn-primary print-section-btn" data-page="1">
+                <i class="fas fa-print"></i> Print Page 1
+            </button>
+        </div>
+        
+        <!-- Page 2: Project Timeline to Gate Progress -->
+        <div class="page-section">
+            <div class="verdict-banner" style="background: linear-gradient(90deg, #007bff, #0056b3); color: white; padding: 15px 30px; margin-bottom: 20px; border-radius: 10px;">
+                Gate <span id="current-gate-number">5</span> Overview • Project Start: 2025/05/15 • Handover Target: 2025/09/15 • Current Completion: <span id="current-gate-percentage">95%</span> • Status: <span id="current-gate-status">Conditional Pass</span>
+            </div>
+            
+            <div class="card" style="background: #fff9f0; border-left: 5px solid #1a3a6c;">
+                <h3><i class="fas fa-stream"></i> Project Timeline</h3>
+                <ul style="list-style-type:none; padding-left:0;">
+                    <li><label>📍 Project Start: Project Start</label><input class="form-control" type="date" value="2025-07-01"/></li>
+                    <li><label>🚀 Kick-off: Kick-off</label><input class="form-control" type="date" value="2025-07-01"/></li>
+                    <li><label>🛠 Mobilisation: Mobilisation</label><input class="form-control" type="date" value="2025-07-01"/></li>
+                    <li><label>🔧 Execution: Execution</label><input class="form-control" type="date" value="2025-07-01"/></li>
+                    <li><label>🧪 QA/QC: QA/QC</label><input class="form-control" type="date" value="2025-07-01"/></li>
+                    <li><label>✅ MC: MC</label><input class="form-control" type="date" value="2025-07-01"/></li>
+                    <li><label>📦 Handover: Handover</label><input class="form-control" type="date" value="2025-07-01"/></li>
+                </ul>
+            </div>
+            
+            <div class="dashboard">
+                <div class="card" style="break-inside: avoid; page-break-inside: avoid;">
+                    <h3><i class="fas fa-chart-pie"></i> Gate Progress</h3>
+                    <div class="chart-selector">
+                        <button class="chart-type-btn active" data-chart-type="doughnut">Pie</button>
+                        <button class="chart-type-btn" data-chart-type="bar">Bar</button>
+                        <button class="chart-type-btn" data-chart-type="line">Line</button>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="progressChart"></canvas>
+                    </div>
+                    <div class="stats-grid">
+                        <div class="stat-card completed">
+                            <div>Completed</div>
+                            <div class="stat-value" id="completedValue">16</div>
+                            <div id="completedPercent">100%</div>
+                        </div>
+                        <div class="stat-card in-progress">
+                            <div>In Progress</div>
+                            <div class="stat-value" id="inProgressValue">0</div>
+                            <div id="inProgressPercent">0%</div>
+                        </div>
+                        <div class="stat-card not-started">
+                            <div>Not Started</div>
+                            <div class="stat-value" id="notStartedValue">0</div>
+                            <div id="notStartedPercent">0%</div>
+                        </div>
+                        <div class="stat-card not-applicable">
+                            <div>Not Applicable</div>
+                            <div class="stat-value" id="notApplicableValue">0</div>
+                            <div id="notApplicablePercent">0%</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <h3><i class="fas fa-chart-bar"></i> Gate Progress Over Time</h3>
+                    <div class="chart-container">
+                        <canvas id="progressOverTimeChart"></canvas>
+                    </div>
+                </div>
+            </div>
+            
+            <button class="btn btn-primary print-section-btn" data-page="2">
+                <i class="fas fa-print"></i> Print Page 2
+            </button>
+        </div>
+        
+        <!-- Page 3: Task Summary -->
+        <div class="page-section">
+            <div class="bulk-actions" id="bulkActions">
+                <strong>Bulk Actions:</strong>
+                <button class="btn btn-sm btn-secondary" id="deleteSelectedTasksBtn">
+                    <i class="fas fa-trash"></i> Delete Selected
+                </button>
+                <button class="btn btn-sm btn-secondary" id="markCompleteSelectedBtn">
+                    <i class="fas fa-check"></i> Mark as Complete
+                </button>
+                <button class="btn btn-sm btn-secondary" id="markInProgressSelectedBtn">
+                    <i class="fas fa-spinner"></i> Mark as In Progress
+                </button>
+                <button class="btn btn-sm btn-secondary" id="clearSelectionBtn">
+                    <i class="fas fa-times"></i> Clear Selection
+                </button>
+            </div>
+            
+            <div class="card" style="break-inside: avoid; page-break-inside: avoid;">
+                <div class="task-container">
+                    <h3><i class="fas fa-tasks"></i> Task Summary</h3>
+                    
+                    <div class="form-row" style="margin-bottom: 15px;">
+                        <div class="form-group" style="flex: 1;">
+                            <label for="taskSearch">🔍 Search Tasks</label>
+                            <input type="text" id="taskSearch" class="form-control" placeholder="Search task name...">
+                        </div>
+                        <div class="form-group" style="flex: 1;">
+                            <label for="statusFilter">📂 Filter by Status</label>
+                            <select id="statusFilter" class="form-control">
+                                <option value="">All</option>
+                                <option value="completed">Completed</option>
+                                <option value="in-progress">In Progress</option>
+                                <option value="not-started">Not Started</option>
+                                <option value="not-applicable">Not Applicable</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="task-table-container">
+                        <table class="task-table">
+                            <thead>
+                                <tr>
+                                    <th width="30px"><input type="checkbox" id="selectAllTasks"></th>
+                                    <th>Task</th>
+                                    <th>Status</th>
+                                    <th>Documents</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="taskTableBody">
+                                <!-- Tasks will be populated by JavaScript -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <button class="btn btn-secondary" id="addTaskBtn">
+                        <i class="fas fa-plus"></i> Add New Task
+                    </button>
+                </div>
+            </div>
+            
+            <button class="btn btn-primary print-section-btn" data-page="3">
+                <i class="fas fa-print"></i> Print Page 3
+            </button>
+        </div>
+        
+        <!-- Page 4: Gate Certificate -->
+        <div class="page-section">
+            <div class="certificate-card">
+                <div class="certificate-header">
+                    <h2><i class="fas fa-certificate"></i> Gate Chairperson's Decision</h2>
+                    <h3>Gate <span id="currentGateNumber">5</span> - Decision</h3>
+                </div>
+                <div class="decision-section">
+                    <div class="decision-options">
+                        <div class="decision-option">
+                            <input id="decisionPass" name="gateDecision" type="radio" value="pass"/>
+                            <label for="decisionPass">Pass</label>
+                        </div>
+                        <div class="decision-option">
+                            <input id="decisionFail" name="gateDecision" type="radio" value="fail"/>
+                            <label for="decisionFail">Fail</label>
+                        </div>
+                        <div class="decision-option">
+                            <input checked="" id="decisionConditional" name="gateDecision" type="radio" value="conditional"/>
+                            <label for="decisionConditional">Conditional Pass</label>
+                        </div>
+                    </div>
+                    <div class="signature-field">
+                        <label>Gate Chairperson's Signature:</label>
+                        <input class="form-control" placeholder="Signature" type="text"/>
+                    </div>
+                    <div class="signature-field">
+                        <label>Name &amp; Title</label>
+                        <input class="form-control" placeholder="Name and Title" type="text"/>
+                    </div>
+                    <div class="signature-field">
+                        <label>Date</label>
+                        <input class="form-control" type="date" value="2025-07-07"/>
+                    </div>
+                </div>
+                
+                <div class="confirmation-section">
+                    <div class="action-header">
+                        <h4>Actions Captured from Gate</h4>
+                        <button class="btn btn-primary btn-sm" id="addActionBtn">
+                            <i class="fas fa-plus"></i> Add Action
+                        </button>
+                    </div>
+                    <p>Note: where a 'Conditional Pass' or 'Fail' decision is reached any Actions required to achieve a full 'Pass' are documented below.</p>
+                    <table class="actions-table" id="actionsTable">
+                        <thead>
+                            <tr>
+                                <th width="5%">Ref</th>
+                                <th width="35%">Action</th>
+                                <th width="20%">Action Owner</th>
+                                <th width="15%">Due by Date</th>
+                                <th width="15%">Priority</th>
+                                <th width="10%"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>1</td>
+                                <td><input class="form-control" placeholder="Action" type="text" value="Complete safety documentation"/></td>
+                                <td><input class="form-control" placeholder="Action Owner" type="text" value="Safety Manager"/></td>
+                                <td><input class="form-control" type="date" value="2025-07-15"/></td>
+                                <td>
+                                    <select class="form-control">
+                                        <option>High</option>
+                                        <option selected="">Medium</option>
+                                        <option>Low</option>
+                                    </select>
+                                </td>
+                                <td style="text-align: center;">
+                                    <button class="action-btn delete-action" title="Delete Action">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>2</td>
+                                <td><input class="form-control" placeholder="Action" type="text" value="Finalize procurement"/></td>
+                                <td><input class="form-control" placeholder="Action Owner" type="text" value="Procurement Lead"/></td>
+                                <td><input class="form-control" type="date" value="2025-07-20"/></td>
+                                <td>
+                                    <select class="form-control">
+                                        <option>High</option>
+                                        <option selected="">Medium</option>
+                                        <option>Low</option>
+                                    </select>
+                                </td>
+                                <td style="text-align: center;">
+                                    <button class="action-btn delete-action" title="Delete Action">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="confirmation-section">
+                    <h4>Confirmation of the Decision</h4>
+                    <p>To be completed by the appropriate person** according to the Category of the Project. NB The Project may not proceed to the next stage without obtaining confirmation.</p>
+                    <div class="signature-section">
+                        <div class="decision-options">
+                            <div class="decision-option">
+                                <input id="confirmationPass" name="confirmationDecision" type="radio" value="pass"/>
+                                <label for="confirmationPass">Pass</label>
+                            </div>
+                            <div class="decision-option">
+                                <input id="confirmationFail" name="confirmationDecision" type="radio" value="fail"/>
+                                <label for="confirmationFail">Fail</label>
+                            </div>
+                            <div class="decision-option">
+                                <input checked="" id="confirmationConditional" name="confirmationDecision" type="radio" value="conditional"/>
+                                <label for="confirmationConditional">Conditional Pass</label>
+                            </div>
+                        </div>
+                        <div class="signature-field">
+                            <label>Gate Chairperson's Signature</label>
+                            <input class="form-control" placeholder="Signature" type="text"/>
+                        </div>
+                        <div class="signature-field">
+                            <label>Name &amp; Title</label>
+                            <input class="form-control" placeholder="Name and Title" type="text"/>
+                        </div>
+                        <div class="signature-field">
+                            <label>Date</label>
+                            <input class="form-control" type="date" value="2025-07-07"/>
+                        </div>
+                    </div>
+                    <p class="confirmation-note">
+                        **Confirmation is obtained as follows: Category A - Managing Director, Category B - Business Unit Lead, 
+                        Category C and D - Programme Manager/Director (or Business Unit Lead for Programmes or Projects not part of a Programme)
+                    </p>
+                    <div class="form-group">
+                        <label>Decision Revision Justification:</label>
+                        <textarea class="form-control" placeholder="Where the person confirming the decision revises the decision of the Gate Chairperson, justification for doing so must be documented here." rows="3"></textarea>
+                    </div>
+                </div>
+            </div>
+            
+            <button class="btn btn-primary print-section-btn" data-page="4">
+                <i class="fas fa-print"></i> Print Page 4
+            </button>
+        </div>
+        
+        <!-- Project Selection Modal -->
+        <div class="modal" id="projectSelectionModal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>Select Project</h3>
+                    <button class="close-modal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div id="projectListContainer" style="max-height: 400px; overflow-y: auto;">
+                        <!-- Projects will be listed here -->
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button class="btn btn-secondary" id="cancelProjectSelection">Cancel</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- New Project Modal -->
+        <div class="modal" id="newProjectModal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>Create New Project</h3>
+                    <button class="close-modal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="newProjectName">Project Name</label>
+                        <input type="text" class="form-control" id="newProjectName" placeholder="Enter project name">
+                    </div>
+                    <div class="form-group">
+                        <label for="newProjectCategory">Project Category</label>
+                        <select class="form-control" id="newProjectCategory">
+                            <option value="A">Category A</option>
+                            <option value="B">Category B</option>
+                            <option value="C" selected>Category C</option>
+                            <option value="D">Category D</option>
+                            <option value="E">Category E</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="newProjectManager">Assigned Project Manager</label>
+                        <select class="form-control" id="newProjectManager">
+                            <!-- Will be populated with users from user management -->
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button class="btn btn-secondary" id="cancelNewProject">Cancel</button>
+                    <button class="btn btn-primary" id="confirmNewProject">Create Project</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- User Management Modal -->
+        <div class="modal" id="userManagementModal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>User Management</h3>
+                    <button class="close-modal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="newUserName">Full Name</label>
+                            <input type="text" class="form-control" id="newUserName" placeholder="Enter full name">
+                        </div>
+                        <div class="form-group">
+                            <label for="newUserRole">Role</label>
+                            <select class="form-control" id="newUserRole">
+                                <option value="pm">Project Manager</option>
+                                <option value="ops">Operations Manager</option>
+                                <option value="admin">Administrator</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="newUserPassword">Password</label>
+                        <input type="password" class="form-control" id="newUserPassword" placeholder="Enter password">
+                    </div>
+                    <div class="form-group">
+                        <label for="confirmUserPassword">Confirm Password</label>
+                        <input type="password" class="form-control" id="confirmUserPassword" placeholder="Confirm password">
+                    </div>
+                    <button class="btn btn-primary" id="addUserBtn">
+                        <i class="fas fa-plus"></i> Add User
+                    </button>
+                    
+                    <div class="user-list" id="userListContainer">
+                        <!-- Users will be listed here -->
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button class="btn btn-secondary" id="closeUserManagement">Close</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Task Document Modal -->
+        <div class="modal" id="documentModal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>Manage Documents</h3>
+                    <button class="close-modal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="documentTaskName">Task</label>
+                        <input type="text" class="form-control" id="documentTaskName" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label>Upload Document</label>
+                        <div class="document-upload">
+                            <input type="file" id="documentUpload" class="form-control" multiple>
+                            <div class="form-group">
+                                <label for="documentDescription">Description (optional)</label>
+                                <input type="text" class="form-control" id="documentDescription" placeholder="Enter document description">
+                            </div>
+                            <button class="btn btn-primary" id="uploadDocumentBtn" style="margin-top: 10px;">
+                                <i class="fas fa-upload"></i> Upload
+                            </button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Documents</label>
+                        <div class="document-list" id="documentList">
+                            <!-- Documents will be listed here -->
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button class="btn btn-secondary" id="closeDocumentModal">Close</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Document Preview Modal -->
+        <div class="document-preview-modal" id="documentPreviewModal">
+            <div class="document-preview-content">
+                <div class="document-preview-header">
+                    <h3 id="documentPreviewTitle">Document Preview</h3>
+                    <button class="close-modal">&times;</button>
+                </div>
+                <div class="document-preview-body" id="documentPreviewBody">
+                    <!-- Document preview will be shown here -->
+                </div>
+            </div>
+        </div>
+        
+        <div class="toast" id="toast">Task saved successfully!</div>
+        
+        <footer>
+            Babcock Ntuthuko Project © <span id="currentYear">2025</span> - All rights reserved
+        </footer>
+    </div>
+
+    <script>
+        // Initialize charts
+        const progressCtx = document.getElementById('progressChart').getContext('2d');
+        const overTimeCtx = document.getElementById('progressOverTimeChart').getContext('2d');
+        let progressChart;
+        let progressOverTimeChart;
+        
+        // Undo/redo stack
+        let undoStack = [];
+        let redoStack = [];
+        let currentState = null;
+        
+        // Current user information
+        let currentUser = null;
+        
+        // Selected tasks for bulk operations
+        let selectedTasks = new Set();
+        
+        // Default project data structure
+        const defaultProject = {
+            name: "New Project",
+            category: "C",
+            manager: "", // Project manager assigned to this project
+            gates: {
+                5: [
+                    { id: 1, name: "Project Progress updates", input: "Updates as per Client requirements", output: "Recorded progress meetings and reports", status: "completed", documents: [] },
+                    { id: 2, name: "Project Execution plan", input: "Project Requirements for delivery", output: "Tailored Project Execution plan", status: "completed", documents: [] },
+                    { id: 3, name: "Procurement Plan & Sub Contr preparation", input: "Progress, cost confirmation and deliveries", output: "Updated Procurement Plan", status: "completed", documents: [] },
+                    { id: 4, name: "Project Commercial Register", input: "Schedule, risk register, progress", output: "Final Accepted baseline cost", status: "completed", documents: [] },
+                    { id: 5, name: "Quality Plan and Assurance Plan", input: "Progress updates, releases", output: "Approved Quality Plan", status: "completed", documents: [] },
+                    { id: 6, name: "Project Schedule Baseline", input: "Procurement plan, risk schedule", output: "Lvl 4 Project schedule", status: "completed", documents: [] },
+                    { id: 7, name: "Resource request & Training", input: "Project Schedule, Histogram", output: "Resource Request final with names", status: "completed", documents: [] },
+                    { id: 8, name: "Risk Register", input: "Risk meeting with stakeholders", output: "Risk Communication", status: "completed", documents: [] },
+                    { id: 9, name: "Gear Plan / Site Establishment", input: "Documented plan, site requirements", output: "Client communication", status: "completed", documents: [] },
+                    { id: 10, name: "Safety File and Appointments", input: "Site specific appointments", output: "Submission for Approval", status: "completed", documents: [] },
+                    { id: 11, name: "Engineering and Design", input: "Engineering Plan, Design and review", output: "Input into Schedule and Procurement", status: "completed", documents: [] },
+                    { id: 12, name: "Schedule Management Plan", input: "Project Execution Plan", output: "Customer Requirements", status: "completed", documents: [] },
+                    { id: 13, name: "Stakeholder Engagement Plan", input: "Stakeholder register", output: "Approved engagement plan", status: "completed", documents: [] },
+                    { id: 14, name: "Communication Plan", input: "Project requirements", output: "Approved communication plan", status: "completed", documents: [] },
+                    { id: 15, name: "Lessons Learned Register", input: "Past project data", output: "Initial lessons learned register", status: "completed", documents: [] },
+                    { id: 16, name: "Project Closeout Plan", input: "Project timeline", output: "Draft closeout plan", status: "completed", documents: [] }
+                ],
+                6: [
+                    { id: 1, name: "Site Mobilization Plan", input: "Site requirements, access permissions", output: "Approved mobilization plan", status: "in-progress", documents: [] },
+                    { id: 2, name: "Equipment Setup", input: "Equipment list, delivery schedule", output: "Equipment installed and tested", status: "not-started", documents: [] },
+                    { id: 3, name: "Team Deployment", input: "Resource allocation plan", output: "Team members on site", status: "in-progress", documents: [] },
+                    { id: 4, name: "Safety Briefings", input: "Safety protocols", output: "Completed safety inductions", status: "completed", documents: [] },
+                    { id: 5, name: "Material Delivery", input: "Procurement schedule", output: "Materials on site", status: "not-started", documents: [] },
+                    { id: 6, name: "Subcontractor Coordination", input: "Subcontract agreements", output: "Subcontractors mobilized", status: "in-progress", documents: [] }
+                ],
+                7: [
+                    { id: 1, name: "Work Package Initiation", input: "Execution plan", output: "Work packages started", status: "in-progress", documents: [] },
+                    { id: 2, name: "Quality Control Procedures", input: "Quality plan", output: "QC processes implemented", status: "completed", documents: [] },
+                    { id: 3, name: "Progress Monitoring", input: "Project schedule", output: "Progress reports", status: "completed", documents: [] },
+                    { id: 4, name: "Risk Management", input: "Risk register", output: "Risk mitigation actions", status: "in-progress", documents: [] },
+                    { id: 5, name: "Stakeholder Communication", input: "Communication plan", output: "Regular updates sent", status: "not-started", documents: [] }
+                ],
+                8: [
+                    { id: 1, name: "Inspection Planning", input: "Quality standards", output: "Inspection schedule", status: "completed", documents: [] },
+                    { id: 2, name: "Testing Procedures", input: "Technical specifications", output: "Testing protocols", status: "completed", documents: [] },
+                    { id: 3, name: "Quality Audits", input: "Audit checklist", output: "Audit reports", status: "in-progress", documents: [] },
+                    { id: 4, name: "Defect Management", input: "Issue tracking system", output: "Defect resolution log", status: "not-started", documents: [] }
+                ],
+                "8.1": [
+                    { id: 1, name: "Certification Documentation", input: "Project deliverables", output: "Certification package", status: "not-started", documents: [] },
+                    { id: 2, name: "Regulatory Compliance", input: "Regulatory requirements", output: "Compliance report", status: "not-started", documents: [] },
+                    { id: 3, name: "Client Sign-off", input: "Final deliverables", output: "Client approval", status: "not-started", documents: [] }
+                ],
+                9: [
+                    { id: 1, name: "Project Review", input: "Project documentation", output: "Lessons learned report", status: "not-started", documents: [] },
+                    { id: 2, name: "Resource Demobilization", input: "Resource allocation plan", output: "Resources released", status: "not-started", documents: [] },
+                    { id: 3, name: "Financial Closure", input: "Financial records", output: "Final accounting", status: "not-started", documents: [] },
+                    { id: 4, name: "Client Handover", input: "Final deliverables", output: "Formal handover", status: "not-started", documents: [] }
+                ]
+            },
+            gateInfo: {
+                gateNumber: "5",
+                bidManager: "Will",
+                dateOfGate: "2025-06-26",
+                gateChairperson: "Thapelo",
+                attendees: [
+                    { name: "John Smith", role: "Project Lead" },
+                    { name: "Sarah Johnson", role: "Quality Manager" },
+                    { name: "Mike Williams", role: "Safety Officer" }
+                ]
+            },
+            timeline: {
+                projectStart: "2025-07-01",
+                kickOff: "2025-07-01",
+                mobilisation: "2025-07-01",
+                execution: "2025-07-01",
+                qaqc: "2025-07-01",
+                mc: "2025-07-01",
+                handover: "2025-07-01"
+            },
+            gateCompletionDates: {
+                5: "",
+                6: "",
+                7: "",
+                8: "",
+                "8.1": "",
+                9: ""
+            },
+            certificate: {
+                decision: "conditional",
+                chairpersonSignature: "",
+                chairpersonName: "",
+                decisionDate: "2025-07-07",
+                actions: [
+                    {
+                        id: 1,
+                        action: "Complete safety documentation",
+                        owner: "Safety Manager",
+                        dueDate: "2025-07-15",
+                        priority: "Medium"
+                    },
+                    {
+                        id: 2,
+                        action: "Finalize procurement",
+                        owner: "Procurement Lead",
+                        dueDate: "2025-07-20",
+                        priority: "Medium"
+                    }
+                ],
+                confirmation: {
+                    decision: "conditional",
+                    signature: "",
+                    name: "",
+                    date: "2025-07-07",
+                    justification: ""
+                }
+            },
+            history: []
+        };
+
+        // Current project data
+        let currentProject = JSON.parse(JSON.stringify(defaultProject));
+        let currentGate = '5';
+        let tasks = [...currentProject.gates[currentGate]];
+        let currentTaskForDocuments = null;
+        
+        // Overall project stats
+        const overallStats = {
+            total: 0,
+            completed: 0,
+            inProgress: 0,
+            notStarted: 0
+        };
+        
+        // User roles and permissions
+        const userRoles = {
+            "admin": { // Head of Projects
+                canViewAllProjects: true,
+                canEditAllProjects: true,
+                canCreateProjects: true,
+                canDeleteProjects: true,
+                canCompleteGates: true,
+                canManageUsers: true
+            },
+            "ops": { // Operations Manager
+                canViewAllProjects: true,
+                canEditAllProjects: true,
+                canCreateProjects: true,
+                canDeleteProjects: false,
+                canCompleteGates: true,
+                canManageUsers: false
+            },
+            "pm": { // Project Manager
+                canViewAllProjects: false,
+                canEditAllProjects: false,
+                canCreateProjects: false,
+                canDeleteProjects: false,
+                canCompleteGates: true,
+                canManageUsers: false
+            }
+        };
+        
+        // Sample users (in a real app, this would be stored securely on the server)
+        let users = [
+            { username: "BNE@Gates", password: "admin123", name: "Head of Projects", role: "admin" },
+            { username: "BNE@Gates", password: "ops123", name: "Operations Manager", role: "ops" },
+            { username: "BNE@Gates", password: "sasol123", name: "Sasol Project Manager", role: "pm", assignedProjects: ["SASOL PROJECT"] },
+            { username: "BNE@Gates", password: "ntuthuko123", name: "Ntuthuko Project Manager", role: "pm", assignedProjects: ["BABCOCK NTUTHUKO PROJECT"] }
+        ];
+        
+        // Calculate overall stats
+        function calculateOverallStats() {
+            overallStats.total = 0;
+            overallStats.completed = 0;
+            overallStats.inProgress = 0;
+            overallStats.notStarted = 0;
+            
+            for (const gate in currentProject.gates) {
+                currentProject.gates[gate].forEach(task => {
+                    overallStats.total++;
+                    if (task.status === 'completed') overallStats.completed++;
+                    else if (task.status === 'in-progress') overallStats.inProgress++;
+                    else if (task.status === 'not-started') overallStats.notStarted++;
+                });
+            }
+        }
+        
+        // Calculate percentages for current gate
+        function calculatePercentages() {
+            const total = tasks.length;
+            const completed = tasks.filter(task => task.status === 'completed').length;
+            const inProgress = tasks.filter(task => task.status === 'in-progress').length;
+            const notStarted = tasks.filter(task => task.status === 'not-started').length;
+            const notApplicable = tasks.filter(task => task.status === 'not-applicable').length;
+            
+            return {
+                completed,
+                inProgress,
+                notStarted,
+                notApplicable,
+                completedPercent: total > 0 ? Math.round((completed / total) * 100) : 0,
+                inProgressPercent: total > 0 ? Math.round((inProgress / total) * 100) : 0,
+                notStartedPercent: total > 0 ? Math.round((notStarted / total) * 100) : 0,
+                notApplicablePercent: total > 0 ? Math.round((notApplicable / total) * 100) : 0
+            };
+        }
+        
+        // Save current state to undo stack
+        function saveState() {
+            if (currentState) {
+                undoStack.push(JSON.parse(JSON.stringify(currentState)));
+                redoStack = []; // Clear redo stack when new action is performed
+            }
+            currentState = {
+                tasks: JSON.parse(JSON.stringify(tasks)),
+                currentGate: currentGate
+            };
+        }
+        
+        // Undo last action
+        function undoAction() {
+            if (undoStack.length > 0) {
+                redoStack.push(JSON.parse(JSON.stringify(currentState)));
+                const prevState = undoStack.pop();
+                tasks = prevState.tasks;
+                currentGate = prevState.currentGate;
+                currentState = JSON.parse(JSON.stringify(prevState));
+                
+                // Update UI
+                renderTaskTable();
+                updateChartAndStats();
+                updateOverallProgress();
+                showToast('Undo successful');
+            } else {
+                showToast('Nothing to undo');
+            }
+        }
+        
+        // Redo last undone action
+        function redoAction() {
+            if (redoStack.length > 0) {
+                undoStack.push(JSON.parse(JSON.stringify(currentState)));
+                const nextState = redoStack.pop();
+                tasks = nextState.tasks;
+                currentGate = nextState.currentGate;
+                currentState = JSON.parse(JSON.stringify(nextState));
+                
+                // Update UI
+                renderTaskTable();
+                updateChartAndStats();
+                updateOverallProgress();
+                showToast('Redo successful');
+            } else {
+                showToast('Nothing to redo');
+            }
+        }
+        
+        // Update charts and stats
+        function updateChartAndStats() {
+            const stats = calculatePercentages();
+            
+            // Update stats display
+            document.getElementById('completedValue').textContent = stats.completed;
+            document.getElementById('inProgressValue').textContent = stats.inProgress;
+            document.getElementById('notStartedValue').textContent = stats.notStarted;
+            document.getElementById('notApplicableValue').textContent = stats.notApplicable;
+            
+            document.getElementById('completedPercent').textContent = stats.completedPercent + '%';
+            document.getElementById('inProgressPercent').textContent = stats.inProgressPercent + '%';
+            document.getElementById('notStartedPercent').textContent = stats.notStartedPercent + '%';
+            document.getElementById('notApplicablePercent').textContent = stats.notApplicablePercent + '%';
+            
+            // Get current chart type
+            const activeChartTypeBtn = document.querySelector('.chart-type-btn.active');
+            const chartType = activeChartTypeBtn ? activeChartTypeBtn.getAttribute('data-chart-type') : 'doughnut';
+            
+            // Update progress chart
+            if (progressChart) {
+                progressChart.destroy();
+            }
+            
+            progressChart = new Chart(progressCtx, {
+                type: chartType,
+                data: {
+                    labels: ['Completed', 'In Progress', 'Not Started', 'Not Applicable'],
+                    datasets: [{
+                        data: [stats.completed, stats.inProgress, stats.notStarted, stats.notApplicable],
+                        backgroundColor: [
+                            'rgba(76, 175, 80, 0.8)',
+                            'rgba(255, 193, 7, 0.8)',
+                            'rgba(244, 67, 54, 0.8)',
+                            'rgba(158, 158, 158, 0.8)'
+                        ],
+                        borderColor: [
+                            'rgba(76, 175, 80, 1)',
+                            'rgba(255, 193, 7, 1)',
+                            'rgba(244, 67, 54, 1)',
+                            'rgba(158, 158, 158, 1)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                font: {
+                                    size: 14
+                                },
+                                padding: 20
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const label = context.label || '';
+                                    const value = context.raw || 0;
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const percentage = total > 0 ? Math.round((value / total) * 100) : 0;
+                                    return `${label}: ${value} tasks (${percentage}%)`;
+                                }
+                            }
+                        }
+                    },
+                    cutout: chartType === 'doughnut' ? '65%' : 0,
+                    animation: {
+                        animateRotate: true,
+                        animateScale: true
+                    },
+                    scales: chartType !== 'doughnut' ? {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                stepSize: 1
+                            }
+                        }
+                    } : undefined
+                }
+            });
+            
+            // Update progress over time chart
+            if (progressOverTimeChart) {
+                progressOverTimeChart.destroy();
+            }
+            
+            // Calculate progress for each gate
+            const gateProgress = {};
+            for (const gate in currentProject.gates) {
+                const gateTasks = currentProject.gates[gate];
+                const total = gateTasks.length;
+                const completed = gateTasks.filter(task => task.status === 'completed').length;
+                gateProgress[gate] = total > 0 ? Math.round((completed / total) * 100) : 0;
+            }
+            
+            // Sort gates by number
+            const sortedGates = Object.keys(gateProgress).sort((a, b) => {
+                // Handle decimal gates (like 8.1)
+                const aNum = parseFloat(a);
+                const bNum = parseFloat(b);
+                return aNum - bNum;
+            });
+            
+            progressOverTimeChart = new Chart(overTimeCtx, {
+                type: 'line',
+                data: {
+                    labels: sortedGates.map(gate => `Gate ${gate}`),
+                    datasets: [{
+                        label: 'Completion Percentage',
+                        data: sortedGates.map(gate => gateProgress[gate]),
+                        backgroundColor: 'rgba(44, 90, 160, 0.2)',
+                        borderColor: 'rgba(44, 90, 160, 1)',
+                        borderWidth: 2,
+                        tension: 0.3,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `${context.dataset.label}: ${context.raw}%`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: {
+                                callback: function(value) {
+                                    return value + '%';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Render task table
+        function renderTaskTable() {
+            const tableBody = document.getElementById('taskTableBody');
+            tableBody.innerHTML = '';
+            
+            tasks.forEach(task => {
+                const row = document.createElement('tr');
+                
+                // Status classes mapping
+                const statusClasses = {
+                    'completed': 'status-completed',
+                    'in-progress': 'status-in-progress',
+                    'not-started': 'status-not-started',
+                    'not-applicable': 'status-not-applicable'
+                };
+                
+                // Status text mapping
+                const statusText = {
+                    'completed': 'Completed',
+                    'in-progress': 'In Progress',
+                    'not-started': 'Not Started',
+                    'not-applicable': 'Not Applicable'
+                };
+                
+                // Determine status based on documents
+                let actualStatus = task.status;
+                if (task.documents && task.documents.length > 0) {
+                    const hasUploadedDoc = task.documents.some(doc => doc.uploaded);
+                    const hasAllUploaded = task.documents.every(doc => doc.uploaded);
+                    
+                    if (hasAllUploaded) {
+                        actualStatus = 'completed';
+                    } else if (hasUploadedDoc) {
+                        actualStatus = 'in-progress';
+                    } else {
+                        actualStatus = 'not-started';
+                    }
+                }
+                
+                // Update task status if it changed based on documents
+                if (task.status !== actualStatus) {
+                    task.status = actualStatus;
+                }
+                
+                // Count documents
+                const docCount = task.documents ? task.documents.length : 0;
+                const uploadedCount = task.documents ? task.documents.filter(doc => doc.uploaded).length : 0;
+                
+                row.innerHTML = `
+                    <td>
+                        <input type="checkbox" class="task-select-checkbox" data-task-id="${task.id}">
+                    </td>
+                    <td>
+                        <div><strong>${task.name}</strong></div>
+                        <div style="color: #666; font-size: 14px; margin-top: 5px;">
+                            <div>Input: ${task.input}</div>
+                            <div>Output: ${task.output}</div>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="status-badge ${statusClasses[actualStatus]}" 
+                              data-task-id="${task.id}" 
+                              data-status="${actualStatus}">
+                            ${statusText[actualStatus]}
+                        </span>
+                    </td>
+                    <td>
+                        ${docCount > 0 ? 
+                            `<span>${uploadedCount}/${docCount} uploaded</span>` : 
+                            `<span>No documents</span>`}
+                    </td>
+                    <td class="action-cell">
+                        <button class="action-btn manage-documents" data-task-id="${task.id}" title="Manage Documents">
+                            <i class="fas fa-file-upload"></i>
+                        </button>
+                        <button class="action-btn edit-task" data-task-id="${task.id}" title="Edit Task">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button class="action-btn delete-task" data-task-id="${task.id}" title="Delete Task">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                
+                tableBody.appendChild(row);
+            });
+            
+            // Add event listeners to task selection checkboxes
+            document.querySelectorAll('.task-select-checkbox').forEach(checkbox => {
+                checkbox.addEventListener('change', function() {
+                    const taskId = parseInt(this.getAttribute('data-task-id'));
+                    
+                    if (this.checked) {
+                        selectedTasks.add(taskId);
+                    } else {
+                        selectedTasks.delete(taskId);
+                    }
+                    
+                    // Show/hide bulk actions toolbar
+                    const bulkActions = document.getElementById('bulkActions');
+                    if (selectedTasks.size > 0) {
+                        bulkActions.classList.add('visible');
+                    } else {
+                        bulkActions.classList.remove('visible');
+                    }
+                    
+                    // Update select all checkbox
+                    updateSelectAllCheckbox();
+                });
+            });
+            
+            // Add event listeners to status badges
+            document.querySelectorAll('.status-badge').forEach(badge => {
+                badge.addEventListener('click', function() {
+                    const taskId = parseInt(this.getAttribute('data-task-id'));
+                    const currentStatus = this.getAttribute('data-status');
+                    
+                    // Save current state for undo
+                    saveState();
+                    
+                    // Cycle through statuses: completed -> in-progress -> not-started -> not-applicable -> completed
+                    const statusOrder = ['completed', 'in-progress', 'not-started', 'not-applicable'];
+                    const currentIndex = statusOrder.indexOf(currentStatus);
+                    const nextIndex = (currentIndex + 1) % statusOrder.length;
+                    const nextStatus = statusOrder[nextIndex];
+                    
+                    // Update task status
+                    const taskIndex = tasks.findIndex(t => t.id === taskId);
+                    if (taskIndex !== -1) {
+                        tasks[taskIndex].status = nextStatus;
+                        renderTaskTable();
+                        updateChartAndStats();
+                        updateOverallProgress();
+                        showToast('Task status updated');
+                    }
+                });
+            });
+            
+            // Add event listeners to document management buttons
+            document.querySelectorAll('.manage-documents').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const taskId = parseInt(this.getAttribute('data-task-id'));
+                    openDocumentModal(taskId);
+                });
+            });
+            
+            // Add event listeners to edit buttons
+            document.querySelectorAll('.edit-task').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const taskId = parseInt(this.getAttribute('data-task-id'));
+                    openEditForm(taskId);
+                });
+            });
+            
+            // Add event listeners to delete buttons
+            document.querySelectorAll('.delete-task').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const taskId = parseInt(this.getAttribute('data-task-id'));
+                    deleteTask(taskId);
+                });
+            });
+        }
+        
+        // Update select all checkbox
+        function updateSelectAllCheckbox() {
+            const selectAllCheckbox = document.getElementById('selectAllTasks');
+            const allCheckboxes = document.querySelectorAll('.task-select-checkbox');
+            
+            if (selectedTasks.size === allCheckboxes.length && allCheckboxes.length > 0) {
+                selectAllCheckbox.checked = true;
+                selectAllCheckbox.indeterminate = false;
+            } else if (selectedTasks.size > 0) {
+                selectAllCheckbox.checked = false;
+                selectAllCheckbox.indeterminate = true;
+            } else {
+                selectAllCheckbox.checked = false;
+                selectAllCheckbox.indeterminate = false;
+            }
+        }
+        
+        // Select or deselect all tasks
+        function toggleSelectAllTasks() {
+            const selectAllCheckbox = document.getElementById('selectAllTasks');
+            const taskCheckboxes = document.querySelectorAll('.task-select-checkbox');
+            
+            if (selectAllCheckbox.checked) {
+                // Select all tasks
+                taskCheckboxes.forEach(checkbox => {
+                    checkbox.checked = true;
+                    const taskId = parseInt(checkbox.getAttribute('data-task-id'));
+                    selectedTasks.add(taskId);
+                });
+            } else {
+                // Deselect all tasks
+                taskCheckboxes.forEach(checkbox => {
+                    checkbox.checked = false;
+                });
+                selectedTasks.clear();
+            }
+            
+            // Show/hide bulk actions toolbar
+            const bulkActions = document.getElementById('bulkActions');
+            if (selectedTasks.size > 0) {
+                bulkActions.classList.add('visible');
+            } else {
+                bulkActions.classList.remove('visible');
+            }
+        }
+        
+        // Delete selected tasks
+        function deleteSelectedTasks() {
+            if (selectedTasks.size === 0) {
+                showToast('No tasks selected');
+                return;
+            }
+            
+            if (confirm(`Are you sure you want to delete ${selectedTasks.size} task(s)?`)) {
+                // Save state for undo
+                saveState();
+                
+                // Filter out selected tasks
+                tasks = tasks.filter(task => !selectedTasks.has(task.id));
+                
+                // Clear selection
+                selectedTasks.clear();
+                
+                // Update UI
+                renderTaskTable();
+                updateChartAndStats();
+                updateOverallProgress();
+                showToast(`${selectedTasks.size} task(s) deleted`);
+                
+                // Hide bulk actions
+                document.getElementById('bulkActions').classList.remove('visible');
+            }
+        }
+        
+        // Mark selected tasks as complete
+        function markSelectedTasksComplete() {
+            if (selectedTasks.size === 0) {
+                showToast('No tasks selected');
+                return;
+            }
+            
+            // Save state for undo
+            saveState();
+            
+            // Update status of selected tasks
+            tasks.forEach(task => {
+                if (selectedTasks.has(task.id)) {
+                    task.status = 'completed';
+                }
+            });
+            
+            // Update UI
+            renderTaskTable();
+            updateChartAndStats();
+            updateOverallProgress();
+            showToast(`${selectedTasks.size} task(s) marked as complete`);
+        }
+        
+        // Mark selected tasks as in progress
+        function markSelectedTasksInProgress() {
+            if (selectedTasks.size === 0) {
+                showToast('No tasks selected');
+                return;
+            }
+            
+            // Save state for undo
+            saveState();
+            
+            // Update status of selected tasks
+            tasks.forEach(task => {
+                if (selectedTasks.has(task.id)) {
+                    task.status = 'in-progress';
+                }
+            });
+            
+            // Update UI
+            renderTaskTable();
+            updateChartAndStats();
+            updateOverallProgress();
+            showToast(`${selectedTasks.size} task(s) marked as in progress`);
+        }
+        
+        // Clear task selection
+        function clearTaskSelection() {
+            selectedTasks.clear();
+            
+            // Uncheck all checkboxes
+            document.querySelectorAll('.task-select-checkbox').forEach(checkbox => {
+                checkbox.checked = false;
+            });
+            
+            // Update select all checkbox
+            updateSelectAllCheckbox();
+            
+            // Hide bulk actions
+            document.getElementById('bulkActions').classList.remove('visible');
+            
+            showToast('Selection cleared');
+        }
+        
+        // Open document management modal
+        function openDocumentModal(taskId) {
+            const task = tasks.find(t => t.id === taskId);
+            if (!task) return;
+            
+            currentTaskForDocuments = task;
+            
+            // Set task name in modal
+            document.getElementById('documentTaskName').value = task.name;
+            
+            // Clear and populate document list
+            const documentList = document.getElementById('documentList');
+            documentList.innerHTML = '';
+            
+            if (task.documents && task.documents.length > 0) {
+                task.documents.forEach((doc, index) => {
+                    const docItem = document.createElement('div');
+                    docItem.className = 'document-item';
+                    docItem.innerHTML = `
+                        <div>
+                            <span class="document-link" data-doc-index="${index}">
+                                ${doc.name || 'Document ' + (index + 1)}
+                            </span>
+                            ${doc.description ? `<div style="font-size: 12px; color: #666;">${doc.description}</div>` : ''}
+                            <div style="font-size: 12px; color: ${doc.uploaded ? 'green' : 'red'}">
+                                ${doc.uploaded ? 'Uploaded' : 'Not uploaded'}
+                            </div>
+                        </div>
+                        <div class="document-actions">
+                            <button class="action-btn view-document" data-doc-index="${index}" title="View Document" ${!doc.uploaded ? 'disabled' : ''}>
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            <button class="action-btn delete-document" data-doc-index="${index}" title="Delete Document">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    `;
+                    documentList.appendChild(docItem);
+                });
+            } else {
+                documentList.innerHTML = '<div style="padding: 10px; text-align: center; color: #666;">No documents added yet</div>';
+            }
+            
+            // Add event listeners to document actions
+            document.querySelectorAll('.view-document').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const docIndex = parseInt(this.getAttribute('data-doc-index'));
+                    previewDocument(docIndex);
+                });
+            });
+            
+            document.querySelectorAll('.delete-document').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const docIndex = parseInt(this.getAttribute('data-doc-index'));
+                    deleteDocument(docIndex);
+                });
+            });
+            
+            document.querySelectorAll('.document-link').forEach(link => {
+                link.addEventListener('click', function() {
+                    const docIndex = parseInt(this.getAttribute('data-doc-index'));
+                    previewDocument(docIndex);
+                });
+            });
+            
+            // Show modal
+            document.getElementById('documentModal').style.display = 'flex';
+        }
+        
+        // Preview document
+        function previewDocument(docIndex) {
+            if (!currentTaskForDocuments || !currentTaskForDocuments.documents || !currentTaskForDocuments.documents[docIndex]) {
+                showToast('Document not found');
+                return;
+            }
+            
+            const doc = currentTaskForDocuments.documents[docIndex];
+            if (!doc.uploaded) {
+                showToast('Document not uploaded yet');
+                return;
+            }
+            
+            const previewModal = document.getElementById('documentPreviewModal');
+            const previewTitle = document.getElementById('documentPreviewTitle');
+            const previewBody = document.getElementById('documentPreviewBody');
+            
+            previewTitle.textContent = doc.name || 'Document Preview';
+            previewBody.innerHTML = '';
+            
+            // Create iframe for PDF preview
+            if (doc.fileType === 'pdf') {
+                const iframe = document.createElement('iframe');
+                iframe.src = doc.url;
+                iframe.style.width = '100%';
+                iframe.style.height = '500px';
+                iframe.style.border = 'none';
+                previewBody.appendChild(iframe);
+            } 
+            // Create image element for image preview
+            else if (doc.fileType.startsWith('image/')) {
+                const img = document.createElement('img');
+                img.src = doc.url;
+                img.style.maxWidth = '100%';
+                previewBody.appendChild(img);
+            } 
+            // For other file types, show download link
+            else {
+                const downloadLink = document.createElement('a');
+                downloadLink.href = doc.url;
+                downloadLink.textContent = 'Download ' + (doc.name || 'document');
+                downloadLink.className = 'btn btn-primary';
+                downloadLink.style.display = 'inline-block';
+                downloadLink.style.margin = '10px 0';
+                downloadLink.target = '_blank';
+                previewBody.appendChild(downloadLink);
+                
+                const message = document.createElement('p');
+                message.textContent = 'Preview not available for this file type. Please download to view.';
+                previewBody.appendChild(message);
+            }
+            
+            previewModal.style.display = 'flex';
+        }
+        
+        // Delete document
+        function deleteDocument(docIndex) {
+            if (!currentTaskForDocuments || !currentTaskForDocuments.documents || !currentTaskForDocuments.documents[docIndex]) {
+                showToast('Document not found');
+                return;
+            }
+            
+            if (confirm('Are you sure you want to delete this document?')) {
+                currentTaskForDocuments.documents.splice(docIndex, 1);
+                openDocumentModal(currentTaskForDocuments.id);
+                renderTaskTable();
+                updateChartAndStats();
+                updateOverallProgress();
+                showToast('Document deleted');
+            }
+        }
+        
+        // Upload document
+        function uploadDocument() {
+            const fileInput = document.getElementById('documentUpload');
+            const description = document.getElementById('documentDescription').value;
+            
+            if (!fileInput.files || fileInput.files.length === 0) {
+                showToast('Please select a file to upload');
+                return;
+            }
+            
+            // For demo purposes, we'll simulate file upload
+            // In a real app, you would upload to a server here
+            const files = Array.from(fileInput.files);
+            
+            files.forEach(file => {
+                // Create a URL for the file (simulates upload)
+                const fileUrl = URL.createObjectURL(file);
+                
+                // Create document object
+                const newDoc = {
+                    name: file.name,
+                    description: description,
+                    fileType: file.type,
+                    size: file.size,
+                    uploaded: true,
+                    url: fileUrl,
+                    uploadDate: new Date().toISOString()
+                };
+                
+                // Add to task documents
+                if (!currentTaskForDocuments.documents) {
+                    currentTaskForDocuments.documents = [];
+                }
+                currentTaskForDocuments.documents.push(newDoc);
+            });
+            
+            // Clear file input
+            fileInput.value = '';
+            document.getElementById('documentDescription').value = '';
+            
+            // Update UI
+            openDocumentModal(currentTaskForDocuments.id);
+            renderTaskTable();
+            updateChartAndStats();
+            updateOverallProgress();
+            showToast('Document(s) uploaded successfully');
+        }
+        
+        // Update overall progress
+        function updateOverallProgress() {
+            calculateOverallStats();
+            
+            const total = overallStats.total;
+            const completed = overallStats.completed;
+            const inProgress = overallStats.inProgress;
+            const notStarted = overallStats.notStarted;
+            
+            const percentage = Math.round((completed / total) * 100);
+            
+            document.getElementById('totalTasks').textContent = total;
+            document.getElementById('completedTasks').textContent = completed;
+            document.getElementById('inProgressTasks').textContent = inProgress;
+            document.getElementById('notStartedTasks').textContent = notStarted;
+            document.getElementById('overallPercentage').textContent = percentage + '%';
+            document.getElementById('overallProgressBar').style.width = percentage + '%';
+            
+            // Update verdict banner
+            const verdictBanner = document.getElementById('verdictBanner');
+            const verdictText = document.getElementById('verdictText');
+            const verdictPercentage = document.getElementById('verdictPercentage');
+            
+            verdictPercentage.textContent = percentage + '%';
+            
+            if (percentage >= 90) {
+                verdictBanner.className = 'verdict-banner';
+                verdictText.textContent = 'All gates passed successfully!';
+            } else if (percentage >= 70) {
+                verdictBanner.className = 'verdict-banner verdict-conditional';
+                verdictText.textContent = 'Project conditionally passed - some tasks pending';
+            } else {
+                verdictBanner.className = 'verdict-banner verdict-fail';
+                verdictText.textContent = 'Project failed to meet completion requirements';
+            }
+        }
+        
+        // Show toast notification
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+        
+        // Print functionality
+        async function printPage(pageNumber) {
+            try {
+                const section = document.querySelectorAll('.page-section')[pageNumber - 1];
+                
+                // Create a temporary container for printing
+                const printContainer = document.createElement('div');
+                printContainer.style.position = 'absolute';
+                printContainer.style.left = '-9999px';
+                printContainer.style.width = '1000px';
+                printContainer.style.backgroundColor = 'white';
+                printContainer.style.padding = '20px';
+                document.body.appendChild(printContainer);
+                
+                // Clone the page section
+                const clone = section.cloneNode(true);
+                
+                // Remove print buttons from clone
+                const printButtons = clone.querySelectorAll('.print-section-btn');
+                printButtons.forEach(btn => btn.remove());
+                
+                printContainer.appendChild(clone);
+                
+                // Generate canvas
+                const canvas = await html2canvas(printContainer, {
+                    scale: 2,
+                    useCORS: true,
+                    logging: false,
+                    backgroundColor: "#FFFFFF"
+                });
+                
+                // Remove temporary container
+                document.body.removeChild(printContainer);
+                
+                const imgData = canvas.toDataURL('image/png');
+                
+                // Create PDF instance
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF('p', 'mm', 'a4');
+                
+                const imgWidth = 180; // A4 width minus margins
+                const imgHeight = (canvas.height * imgWidth) / canvas.width;
+                
+                pdf.addImage(imgData, 'PNG', 15, 15, imgWidth, imgHeight);
+                
+                const projectName = document.getElementById('projectName').value.replace(/\s+/g, '_');
+                pdf.save(`${projectName}_Page_${pageNumber}.pdf`);
+                
+                showToast(`Page ${pageNumber} exported as PDF`);
+            } catch (error) {
+                console.error('Error generating PDF:', error);
+                showToast('Error generating PDF');
+            }
+        }
+        
+        // Print all pages
+        async function printAllPages() {
+            try {
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF('p', 'mm', 'a4');
+                const projectName = document.getElementById('projectName').value.replace(/\s+/g, '_');
+                const sections = document.querySelectorAll('.page-section');
+                
+                for (let i = 0; i < sections.length; i++) {
+                    const section = sections[i];
+                    
+                    // Create a temporary container for printing
+                    const printContainer = document.createElement('div');
+                    printContainer.style.position = 'absolute';
+                    printContainer.style.left = '-9999px';
+                    printContainer.style.width = '1000px';
+                    printContainer.style.backgroundColor = 'white';
+                    printContainer.style.padding = '20px';
+                    document.body.appendChild(printContainer);
+                    
+                    // Clone the page section
+                    const clone = section.cloneNode(true);
+                    
+                    // Remove print buttons from clone
+                    const printButtons = clone.querySelectorAll('.print-section-btn');
+                    printButtons.forEach(btn => btn.remove());
+                    
+                    printContainer.appendChild(clone);
+                    
+                    // Generate canvas
+                    const canvas = await html2canvas(printContainer, {
+                        scale: 2,
+                        useCORS: true,
+                        logging: false,
+                        backgroundColor: "#FFFFFF"
+                    });
+                    
+                    // Remove temporary container
+                    document.body.removeChild(printContainer);
+                    
+                    const imgData = canvas.toDataURL('image/png');
+                    const imgWidth = 180; // A4 width minus margins
+                    const imgHeight = (canvas.height * imgWidth) / canvas.width;
+                    
+                    if (i > 0) {
+                        pdf.addPage();
+                    }
+                    
+                    pdf.addImage(imgData, 'PNG', 15, 15, imgWidth, imgHeight);
+                    
+                    // Add page number
+                    pdf.setFontSize(10);
+                    pdf.text(
+                        `Page ${i+1} of ${sections.length}`,
+                        105, // center of A4 page
+                        287, // bottom margin
+                        { align: 'center' }
+                    );
+                }
+                
+                pdf.save(`${projectName}_Full_Report.pdf`);
+                showToast('Full report exported as PDF');
+            } catch (error) {
+                console.error('Error generating PDF:', error);
+                showToast('Error generating PDF');
+            }
+        }
+        
+        // Switch gate function
+        function switchGate(gateId) {
+            // Save current gate tasks
+            currentProject.gates[currentGate] = tasks;
+            
+            // Update active button
+            document.querySelectorAll('.gate-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.getAttribute('data-gate') === gateId) {
+                    btn.classList.add('active');
+                }
+            });
+            
+            // Update current gate
+            currentGate = gateId;
+            
+            // Update tasks for the selected gate
+            tasks = [...currentProject.gates[gateId]];
+            
+            // Update gate number display
+            document.getElementById('gateNumber').value = gateId;
+            document.getElementById('currentGateNumber').textContent = gateId;
+            document.getElementById('current-gate-number').textContent = gateId;
+            
+            // Update gate status banner
+            const stats = calculatePercentages();
+            document.getElementById('current-gate-percentage').textContent = stats.completedPercent + '%';
+            
+            // Set status text based on completion percentage
+            let statusText = "Conditional Pass";
+            if (stats.completedPercent === 100) {
+                statusText = "Passed";
+            } else if (stats.completedPercent < 70) {
+                statusText = "At Risk";
+            }
+            document.getElementById('current-gate-status').textContent = statusText;
+            
+            // Re-render the task table and update charts
+            renderTaskTable();
+            updateChartAndStats();
+            updateOverallProgress();
+            
+            // Show toast notification
+            showToast(`Switched to Gate ${gateId}`);
+        }
+        
+        // Load initial project from localStorage or use default
+        function loadInitialProject() {
+            const savedProjects = JSON.parse(localStorage.getItem('gateProjects')) || {};
+            const projectKeys = Object.keys(savedProjects);
+            
+            if (projectKeys.length > 0) {
+                // For project managers, only show their assigned projects
+                if (currentUser.role === 'pm' && currentUser.assignedProjects) {
+                    const assignedProjects = projectKeys.filter(key => 
+                        currentUser.assignedProjects.includes(savedProjects[key].name)
+                    );
+                    
+                    if (assignedProjects.length > 0) {
+                        // Load the first assigned project
+                        currentProject = savedProjects[assignedProjects[0]];
+                        loadProject(currentProject);
+                        return;
+                    }
+                }
+                
+                // For admin/ops or PMs with no assigned projects (shouldn't happen)
+                if (projectKeys.length > 0) {
+                    // Load the first project by default
+                    currentProject = savedProjects[projectKeys[0]];
+                    loadProject(currentProject);
+                }
+            } else {
+                // Use default project
+                currentProject = JSON.parse(JSON.stringify(defaultProject));
+                saveProject();
+            }
+        }
+        
+        // Save current project to localStorage
+        function saveProject() {
+            // Update project data from UI
+            updateProjectFromUI();
+            
+            const savedProjects = JSON.parse(localStorage.getItem('gateProjects')) || {};
+            savedProjects[currentProject.name] = currentProject;
+            localStorage.setItem('gateProjects', JSON.stringify(savedProjects));
+            
+            showToast('Project saved successfully');
+        }
+        
+        // Load project data into UI
+        function loadProject(project) {
+            currentProject = project;
+            currentGate = project.gateInfo.gateNumber;
+            tasks = [...project.gates[currentGate]];
+            
+            // Update basic project info
+            document.getElementById('projectName').value = project.name;
+            document.getElementById('projectCategory').value = project.category;
+            document.getElementById('projectCategoryField').value = project.category;
+            
+            // Update gate info
+            document.getElementById('gateNumber').value = project.gateInfo.gateNumber;
+            document.getElementById('projectNameInput').value = project.name;
+            document.getElementById('bidManager').value = project.gateInfo.bidManager;
+            document.getElementById('dateOfGate').value = project.gateInfo.dateOfGate;
+            document.getElementById('gateChairperson').value = project.gateInfo.gateChairperson;
+            
+            // Update attendees table
+            const attendeesTable = document.querySelector('.task-table');
+            attendeesTable.querySelector('tbody').innerHTML = '';
+            project.gateInfo.attendees.forEach(attendee => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td contenteditable="true">${attendee.name}</td>
+                    <td contenteditable="true">${attendee.role}</td>
+                    <td class="attendee-actions">
+                        <button class="action-btn delete-attendee" title="Delete Attendee">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                attendeesTable.querySelector('tbody').appendChild(row);
+            });
+            
+            // Add event listeners to delete attendee buttons
+            document.querySelectorAll('.delete-attendee').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const row = this.closest('tr');
+                    if (confirm('Are you sure you want to delete this attendee?')) {
+                        row.parentNode.removeChild(row);
+                        showToast('Attendee deleted');
+                    }
+                });
+            });
+            
+            // Update timeline
+            document.querySelectorAll('.card ul li input').forEach((input, index) => {
+                const dates = [
+                    project.timeline.projectStart,
+                    project.timeline.kickOff,
+                    project.timeline.mobilisation,
+                    project.timeline.execution,
+                    project.timeline.qaqc,
+                    project.timeline.mc,
+                    project.timeline.handover
+                ];
+                if (dates[index]) {
+                    input.value = dates[index];
+                }
+            });
+            
+            // Update certificate
+            document.querySelector(`input[name="gateDecision"][value="${project.certificate.decision}"]`).checked = true;
+            document.querySelector(`input[name="confirmationDecision"][value="${project.certificate.confirmation.decision}"]`).checked = true;
+            
+            // Update actions table
+            const actionsTable = document.getElementById('actionsTable');
+            actionsTable.querySelector('tbody').innerHTML = '';
+            project.certificate.actions.forEach((action, index) => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${index + 1}</td>
+                    <td><input class="form-control" placeholder="Action" type="text" value="${action.action}"/></td>
+                    <td><input class="form-control" placeholder="Action Owner" type="text" value="${action.owner}"/></td>
+                    <td><input class="form-control" type="date" value="${action.dueDate}"/></td>
+                    <td>
+                        <select class="form-control">
+                            <option ${action.priority === 'High' ? 'selected' : ''}>High</option>
+                            <option ${action.priority === 'Medium' ? 'selected' : ''}>Medium</option>
+                            <option ${action.priority === 'Low' ? 'selected' : ''}>Low</option>
+                        </select>
+                    </td>
+                    <td style="text-align: center;">
+                        <button class="action-btn delete-action" title="Delete Action">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                actionsTable.querySelector('tbody').appendChild(row);
+            });
+            
+            // Update confirmation section
+            document.querySelector('.confirmation-section textarea').value = project.certificate.confirmation.justification || '';
+            
+            // Update UI
+            switchGate(currentGate);
+        }
+        
+        // Update project data from UI
+        function updateProjectFromUI() {
+            // Basic info
+            currentProject.name = document.getElementById('projectName').value;
+            currentProject.category = document.getElementById('projectCategory').value;
+            
+            // Gate info
+            currentProject.gateInfo.gateNumber = document.getElementById('gateNumber').value;
+            currentProject.gateInfo.bidManager = document.getElementById('bidManager').value;
+            currentProject.gateInfo.dateOfGate = document.getElementById('dateOfGate').value;
+            currentProject.gateInfo.gateChairperson = document.getElementById('gateChairperson').value;
+            
+            // Attendees
+            const attendees = [];
+            document.querySelectorAll('.task-table tbody tr').forEach(row => {
+                const cells = row.querySelectorAll('td');
+                attendees.push({
+                    name: cells[0].textContent,
+                    role: cells[1].textContent
+                });
+            });
+            currentProject.gateInfo.attendees = attendees;
+            
+            // Timeline
+            const dates = Array.from(document.querySelectorAll('.card ul li input')).map(input => input.value);
+            currentProject.timeline = {
+                projectStart: dates[0],
+                kickOff: dates[1],
+                mobilisation: dates[2],
+                execution: dates[3],
+                qaqc: dates[4],
+                mc: dates[5],
+                handover: dates[6]
+            };
+            
+            // Certificate
+            currentProject.certificate.decision = document.querySelector('input[name="gateDecision"]:checked').value;
+            currentProject.certificate.confirmation.decision = document.querySelector('input[name="confirmationDecision"]:checked').value;
+            
+            // Actions
+            const actions = [];
+            document.querySelectorAll('#actionsTable tbody tr').forEach(row => {
+                const cells = row.querySelectorAll('td');
+                actions.push({
+                    id: parseInt(cells[0].textContent),
+                    action: cells[1].querySelector('input').value,
+                    owner: cells[2].querySelector('input').value,
+                    dueDate: cells[3].querySelector('input').value,
+                    priority: cells[4].querySelector('select').value
+                });
+            });
+            currentProject.certificate.actions = actions;
+            
+            // Confirmation justification
+            currentProject.certificate.confirmation.justification = 
+                document.querySelector('.confirmation-section textarea').value;
+            
+            // Current gate tasks
+            currentProject.gates[currentGate] = tasks;
+        }
+        
+        // Show project selection modal
+        function showProjectSelectionModal() {
+            const modal = document.getElementById('projectSelectionModal');
+            const container = document.getElementById('projectListContainer');
+            
+            container.innerHTML = '';
+            
+            const savedProjects = JSON.parse(localStorage.getItem('gateProjects')) || {};
+            
+            if (Object.keys(savedProjects).length === 0) {
+                container.innerHTML = '<p>No saved projects found.</p>';
+            } else {
+                // Filter projects based on user role
+                let filteredProjects = savedProjects;
+                
+                if (currentUser.role === 'pm' && currentUser.assignedProjects) {
+                    filteredProjects = {};
+                    Object.keys(savedProjects).forEach(key => {
+                        if (currentUser.assignedProjects.includes(savedProjects[key].name)) {
+                            filteredProjects[key] = savedProjects[key];
+                        }
+                    });
+                }
+                
+                Object.keys(filteredProjects).forEach(projectName => {
+                    const projectItem = document.createElement('div');
+                    projectItem.className = 'project-item';
+                    projectItem.style.padding = '10px';
+                    projectItem.style.borderBottom = '1px solid #eee';
+                    projectItem.style.cursor = 'pointer';
+                    projectItem.style.display = 'flex';
+                    projectItem.style.justifyContent = 'space-between';
+                    projectItem.style.alignItems = 'center';
+                    
+                    projectItem.innerHTML = `
+                        <div>
+                            <strong>${projectName}</strong>
+                            <div style="font-size: 12px; color: #666;">
+                                Category: ${savedProjects[projectName].category}
+                            </div>
+                        </div>
+                        <div>
+                            <button class="btn btn-sm btn-secondary delete-project" data-project="${projectName}">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    `;
+                    
+                    projectItem.addEventListener('click', function(e) {
+                        if (!e.target.closest('.delete-project')) {
+                            loadProject(savedProjects[projectName]);
+                            modal.style.display = 'none';
+                        }
+                    });
+                    
+                    container.appendChild(projectItem);
+                });
+                
+                // Add delete project event listeners
+                document.querySelectorAll('.delete-project').forEach(btn => {
+                    btn.addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        const projectName = this.getAttribute('data-project');
+                        if (confirm(`Are you sure you want to delete "${projectName}"?`)) {
+                            const savedProjects = JSON.parse(localStorage.getItem('gateProjects')) || {};
+                            delete savedProjects[projectName];
+                            localStorage.setItem('gateProjects', JSON.stringify(savedProjects));
+                            showProjectSelectionModal();
+                        }
+                    });
+                });
+            }
+            
+            modal.style.display = 'flex';
+        }
+        
+        // Show new project modal
+        function showNewProjectModal() {
+            // Populate project manager dropdown
+            const managerDropdown = document.getElementById('newProjectManager');
+            managerDropdown.innerHTML = '';
+            
+            // Get all project managers
+            const projectManagers = users.filter(user => user.role === 'pm');
+            
+            projectManagers.forEach(user => {
+                const option = document.createElement('option');
+                option.value = user.name;
+                option.textContent = user.name;
+                managerDropdown.appendChild(option);
+            });
+            
+            document.getElementById('newProjectModal').style.display = 'flex';
+            document.getElementById('newProjectName').value = '';
+            document.getElementById('newProjectCategory').value = 'C';
+        }
+        
+        // Create new project
+        function createNewProject() {
+            const projectName = document.getElementById('newProjectName').value.trim();
+            const projectCategory = document.getElementById('newProjectCategory').value;
+            const projectManager = document.getElementById('newProjectManager').value.trim();
+            
+            if (!projectName) {
+                alert('Please enter a project name');
+                return;
+            }
+            
+            const savedProjects = JSON.parse(localStorage.getItem('gateProjects')) || {};
+            
+            if (savedProjects[projectName]) {
+                if (!confirm(`A project named "${projectName}" already exists. Overwrite?`)) {
+                    return;
+                }
+            }
+            
+            // Create new project
+            const newProject = JSON.parse(JSON.stringify(defaultProject));
+            newProject.name = projectName;
+            newProject.category = projectCategory;
+            newProject.manager = projectManager;
+            
+            // Save and load the new project
+            savedProjects[projectName] = newProject;
+            localStorage.setItem('gateProjects', JSON.stringify(savedProjects));
+            loadProject(newProject);
+            
+            document.getElementById('newProjectModal').style.display = 'none';
+            showToast(`Project "${projectName}" created`);
+        }
+        
+        // Export project as JSON file
+        function exportProject() {
+            updateProjectFromUI();
+            
+            const dataStr = JSON.stringify(currentProject, null, 2);
+            const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+            
+            const exportFileDefaultName = `${currentProject.name.replace(/\s+/g, '_')}_gate_data.json`;
+            
+            const linkElement = document.createElement('a');
+            linkElement.setAttribute('href', dataUri);
+            linkElement.setAttribute('download', exportFileDefaultName);
+            linkElement.click();
+            
+            showToast('Project exported successfully');
+        }
+        
+        // Import project from JSON file
+        function importProject(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const projectData = JSON.parse(e.target.result);
+                    
+                    // Basic validation
+                    if (!projectData.name || !projectData.gates) {
+                        throw new Error('Invalid project file format');
+                    }
+                    
+                    // Load the project
+                    currentProject = projectData;
+                    loadProject(currentProject);
+                    
+                    // Save to localStorage
+                    const savedProjects = JSON.parse(localStorage.getItem('gateProjects')) || {};
+                    savedProjects[projectData.name] = projectData;
+                    localStorage.setItem('gateProjects', JSON.stringify(savedProjects));
+                    
+                    showToast(`Project "${projectData.name}" imported successfully`);
+                } catch (error) {
+                    console.error('Error importing project:', error);
+                    alert('Error importing project: ' + error.message);
+                }
+                
+                // Reset file input
+                e.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+        
+        // Open edit form for task
+        function openEditForm(taskId) {
+            const task = tasks.find(t => t.id === taskId);
+            if (!task) return;
+            
+            // In a real app, you would show a modal with form fields to edit the task
+            // For this demo, we'll just show a toast
+            showToast(`Editing task "${task.name}" (not implemented in demo)`);
+        }
+        
+        // Delete task
+        function deleteTask(taskId) {
+            if (confirm('Are you sure you want to delete this task?')) {
+                // Save state for undo
+                saveState();
+                
+                const taskIndex = tasks.findIndex(t => t.id === taskId);
+                if (taskIndex !== -1) {
+                    tasks.splice(taskIndex, 1);
+                    renderTaskTable();
+                    updateChartAndStats();
+                    updateOverallProgress();
+                    showToast('Task deleted successfully');
+                }
+            }
+        }
+        
+        // Show user management modal
+        function showUserManagementModal() {
+            const modal = document.getElementById('userManagementModal');
+            const userListContainer = document.getElementById('userListContainer');
+            
+            // Check if user has permission to manage users
+            if (!userRoles[currentUser.role].canManageUsers) {
+                showToast('You do not have permission to manage users');
+                return;
+            }
+            
+            // Populate user list
+            userListContainer.innerHTML = '';
+            
+            if (users.length === 0) {
+                userListContainer.innerHTML = '<p>No users found.</p>';
+            } else {
+                users.forEach((user, index) => {
+                    const userItem = document.createElement('div');
+                    userItem.className = 'user-item';
+                    
+                    // Role badge class
+                    let roleBadgeClass = '';
+                    let roleText = '';
+                    switch(user.role) {
+                        case 'admin':
+                            roleBadgeClass = 'role-admin';
+                            roleText = 'Administrator';
+                            break;
+                        case 'ops':
+                            roleBadgeClass = 'role-ops';
+                            roleText = 'Operations Manager';
+                            break;
+                        case 'pm':
+                            roleBadgeClass = 'role-pm';
+                            roleText = 'Project Manager';
+                            break;
+                    }
+                    
+                    userItem.innerHTML = `
+                        <div class="user-info">
+                            <strong>${user.name}</strong>
+                            <div style="font-size: 14px; color: #666;">
+                                <span class="role-badge ${roleBadgeClass}">${roleText}</span>
+                            </div>
+                        </div>
+                        <div class="user-actions">
+                            <button class="action-btn edit-user" data-user-index="${index}" title="Edit User">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="action-btn delete-user" data-user-index="${index}" title="Delete User">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    `;
+                    
+                    userListContainer.appendChild(userItem);
+                });
+                
+                // Add event listeners to user actions
+                document.querySelectorAll('.edit-user').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        const userIndex = parseInt(this.getAttribute('data-user-index'));
+                        editUser(userIndex);
+                    });
+                });
+                
+                document.querySelectorAll('.delete-user').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        const userIndex = parseInt(this.getAttribute('data-user-index'));
+                        deleteUser(userIndex);
+                    });
+                });
+            }
+            
+            modal.style.display = 'flex';
+        }
+        
+        // Add new user
+        function addNewUser() {
+            const name = document.getElementById('newUserName').value.trim();
+            const role = document.getElementById('newUserRole').value;
+            const password = document.getElementById('newUserPassword').value;
+            const confirmPassword = document.getElementById('confirmUserPassword').value;
+            
+            if (!name || !password) {
+                showToast('Please fill in all fields');
+                return;
+            }
+            
+            if (password !== confirmPassword) {
+                showToast('Passwords do not match');
+                return;
+            }
+            
+            // Check if user already exists
+            if (users.some(user => user.name === name)) {
+                showToast('User with this name already exists');
+                return;
+            }
+            
+            // Create new user
+            const newUser = {
+                username: "BNE@Gates",
+                password: password,
+                name: name,
+                role: role,
+                assignedProjects: []
+            };
+            
+            // Add to users array
+            users.push(newUser);
+            
+            // Save to localStorage
+            localStorage.setItem('gateUsers', JSON.stringify(users));
+            
+            // Clear form
+            document.getElementById('newUserName').value = '';
+            document.getElementById('newUserPassword').value = '';
+            document.getElementById('confirmUserPassword').value = '';
+            
+            // Refresh user list
+            showUserManagementModal();
+            
+            showToast(`User "${name}" added successfully`);
+        }
+        
+        // Edit user
+        function editUser(userIndex) {
+            const user = users[userIndex];
+            
+            // In a real app, you would show a modal to edit user details
+            // For this demo, we'll just show a toast
+            showToast(`Editing user "${user.name}" (not implemented in demo)`);
+        }
+        
+        // Delete user
+        function deleteUser(userIndex) {
+            const user = users[userIndex];
+            
+            if (confirm(`Are you sure you want to delete user "${user.name}"?`)) {
+                // Remove user from array
+                users.splice(userIndex, 1);
+                
+                // Save to localStorage
+                localStorage.setItem('gateUsers', JSON.stringify(users));
+                
+                // Refresh user list
+                showUserManagementModal();
+                
+                showToast(`User "${user.name}" deleted successfully`);
+            }
+        }
+        
+        // Handle user login
+        function handleLogin(username, password) {
+            const user = users.find(u => u.username === username && u.password === password);
+            
+            if (user) {
+                currentUser = user;
+                localStorage.setItem('currentUser', JSON.stringify(user));
+                
+                // Hide login modal and show main content
+                document.getElementById('loginModal').style.display = 'none';
+                document.getElementById('mainContainer').style.display = 'block';
+                
+                // Load initial project
+                loadInitialProject();
+                
+                // Setup UI based on user role
+                setupUIForUserRole();
+                
+                showToast(`Welcome, ${user.name}`);
+                return true;
+            } else {
+                alert('Invalid username or password');
+                return false;
+            }
+        }
+        
+        // Setup UI based on user role
+        function setupUIForUserRole() {
+            const userRole = userRoles[currentUser.role];
+            
+            // Show/hide elements based on permissions
+            if (!userRole.canCreateProjects) {
+                document.getElementById('newProjectBtn').style.display = 'none';
+            }
+            
+            if (!userRole.canDeleteProjects) {
+                // Hide delete buttons in project selection modal
+                // This will be handled when the modal is shown
+            }
+            
+            if (!userRole.canManageUsers) {
+                document.getElementById('userManagementBtn').style.display = 'none';
+            }
+            
+            // Set user info in header
+            const userInfo = document.createElement('div');
+            userInfo.style.marginLeft = 'auto';
+            userInfo.style.marginRight = '15px';
+            userInfo.style.color = 'white';
+            userInfo.style.fontWeight = 'bold';
+            userInfo.textContent = `Logged in as: ${currentUser.name}`;
+            
+            document.querySelector('.project-info').appendChild(userInfo);
+        }
+        
+        // Handle user logout
+        function handleLogout() {
+            currentUser = null;
+            localStorage.removeItem('currentUser');
+            
+            // Hide main content and show login modal
+            document.getElementById('mainContainer').style.display = 'none';
+            document.getElementById('loginModal').style.display = 'flex';
+            
+            // Clear login form
+            document.getElementById('username').value = '';
+            document.getElementById('password').value = '';
+        }
+        
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', function() {
+            // Set current date
+            const now = new Date();
+            document.getElementById('currentDate').textContent = now.toLocaleDateString('en-US', { 
+                year: 'numeric', 
+                month: 'long', 
+                day: 'numeric' 
+            });
+            
+            // Set current year
+            document.getElementById('currentYear').textContent = now.getFullYear();
+            
+            // Load users from localStorage
+            const savedUsers = localStorage.getItem('gateUsers');
+            if (savedUsers) {
+                users = JSON.parse(savedUsers);
+            } else {
+                // Save default users to localStorage
+                localStorage.setItem('gateUsers', JSON.stringify(users));
+            }
+            
+            // Check if user is already logged in
+            const savedUser = localStorage.getItem('currentUser');
+            if (savedUser) {
+                currentUser = JSON.parse(savedUser);
+                document.getElementById('loginModal').style.display = 'none';
+                document.getElementById('mainContainer').style.display = 'block';
+                loadInitialProject();
+                setupUIForUserRole();
+            } else {
+                document.getElementById('loginModal').style.display = 'flex';
+                document.getElementById('mainContainer').style.display = 'none';
+            }
+            
+            // Add event listeners
+            setupEventListeners();
+        });
+        
+        // Setup all event listeners
+        function setupEventListeners() {
+            // Login form
+            document.getElementById('loginForm').addEventListener('submit', function(e) {
+                e.preventDefault();
+                const username = document.getElementById('username').value;
+                const password = document.getElementById('password').value;
+                handleLogin(username, password);
+            });
+            
+            // Logout button
+            document.getElementById('logoutBtn').addEventListener('click', handleLogout);
+            
+            // User management button
+            document.getElementById('userManagementBtn').addEventListener('click', showUserManagementModal);
+            
+            // Add user button
+            document.getElementById('addUserBtn').addEventListener('click', addNewUser);
+            
+            // Close user management modal
+            document.getElementById('closeUserManagement').addEventListener('click', function() {
+                document.getElementById('userManagementModal').style.display = 'none';
+            });
+            
+            // Category dropdown functionality
+            const headerCategory = document.getElementById('projectCategory');
+            const cardCategory = document.getElementById('projectCategoryField');
+            
+            headerCategory.addEventListener('change', function() {
+                cardCategory.value = this.value;
+                currentProject.category = this.value;
+                showToast(`Project category set to ${this.value}`);
+            });
+            
+            cardCategory.addEventListener('change', function() {
+                headerCategory.value = this.value;
+                currentProject.category = this.value;
+                showToast(`Project category set to ${this.value}`);
+            });
+            
+            // Add gate switching functionality
+            document.querySelectorAll('.gate-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const gateId = this.getAttribute('data-gate');
+                    switchGate(gateId);
+                });
+            });
+            
+            // Chart type selector
+            document.querySelectorAll('.chart-type-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('.chart-type-btn').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    updateChartAndStats();
+                });
+            });
+            
+            // Add task button
+            document.getElementById('addTaskBtn').addEventListener('click', function() {
+                const newId = tasks.length > 0 ? Math.max(...tasks.map(t => t.id)) + 1 : 1;
+                
+                // Save state for undo
+                saveState();
+                
+                tasks.push({
+                    id: newId,
+                    name: `New Task ${newId}`,
+                    input: 'Task input',
+                    output: 'Task output',
+                    status: 'not-started',
+                    documents: []
+                });
+                renderTaskTable();
+                updateChartAndStats();
+                updateOverallProgress();
+                showToast('Task added successfully');
+            });
+            
+            // Print buttons
+            document.querySelectorAll('.print-section-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const pageNumber = parseInt(this.getAttribute('data-page'));
+                    printPage(pageNumber);
+                });
+            });
+            
+            // Print all button
+            document.getElementById('printAllBtn').addEventListener('click', printAllPages);
+            
+            // Add attendee button
+            document.getElementById('addGateInfoAttendeeBtn').addEventListener('click', function() {
+                const table = this.previousElementSibling;
+                const newRow = document.createElement('tr');
+                newRow.innerHTML = `
+                    <td contenteditable="true"></td>
+                    <td contenteditable="true"></td>
+                    <td class="attendee-actions">
+                        <button class="action-btn delete-attendee" title="Delete Attendee">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                table.querySelector('tbody').appendChild(newRow);
+                
+                // Add event listener to delete button
+                newRow.querySelector('.delete-attendee').addEventListener('click', function() {
+                    if (confirm('Are you sure you want to delete this attendee?')) {
+                        table.querySelector('tbody').removeChild(newRow);
+                        showToast('Attendee deleted');
+                    }
+                });
+            });
+            
+            // Add event listeners to existing delete attendee buttons
+            document.querySelectorAll('.delete-attendee').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const row = this.closest('tr');
+                    if (confirm('Are you sure you want to delete this attendee?')) {
+                        row.parentNode.removeChild(row);
+                        showToast('Attendee deleted');
+                    }
+                });
+            });
+            
+            // Save project button
+            document.getElementById('saveProjectBtn').addEventListener('click', saveProject);
+            
+            // Load project button
+            document.getElementById('loadProjectBtn').addEventListener('click', showProjectSelectionModal);
+            
+            // New project button
+            document.getElementById('newProjectBtn').addEventListener('click', showNewProjectModal);
+            
+            // Export project button
+            document.getElementById('exportProjectBtn').addEventListener('click', exportProject);
+            
+            // Import project input
+            document.getElementById('importProjectInput').addEventListener('change', importProject);
+            
+            // Modal close buttons
+            document.querySelectorAll('.close-modal').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    this.closest('.modal').style.display = 'none';
+                });
+            });
+            
+            // Cancel project selection
+            document.getElementById('cancelProjectSelection').addEventListener('click', function() {
+                document.getElementById('projectSelectionModal').style.display = 'none';
+            });
+            
+            // Cancel new project
+            document.getElementById('cancelNewProject').addEventListener('click', function() {
+                document.getElementById('newProjectModal').style.display = 'none';
+            });
+            
+            // Confirm new project
+            document.getElementById('confirmNewProject').addEventListener('click', createNewProject);
+            
+            // Add action button
+            document.getElementById('addActionBtn').addEventListener('click', function() {
+                const table = document.getElementById('actionsTable').querySelector('tbody');
+                const newRow = document.createElement('tr');
+                const newId = table.querySelectorAll('tr').length + 1;
+                
+                newRow.innerHTML = `
+                    <td>${newId}</td>
+                    <td><input class="form-control" placeholder="Action" type="text"/></td>
+                    <td><input class="form-control" placeholder="Action Owner" type="text"/></td>
+                    <td><input class="form-control" type="date"/></td>
+                    <td>
+                        <select class="form-control">
+                            <option>High</option>
+                            <option selected>Medium</option>
+                            <option>Low</option>
+                        </select>
+                    </td>
+                    <td style="text-align: center;">
+                        <button class="action-btn delete-action" title="Delete Action">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                
+                table.appendChild(newRow);
+                
+                // Add event listener to delete button
+                newRow.querySelector('.delete-action').addEventListener('click', function() {
+                    table.removeChild(newRow);
+                    updateActionRowNumbers();
+                });
+                
+                showToast('Action added successfully');
+            });
+            
+            // Add event listeners to existing delete action buttons
+            document.querySelectorAll('.delete-action').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const row = this.closest('tr');
+                    row.parentNode.removeChild(row);
+                    updateActionRowNumbers();
+                    showToast('Action deleted');
+                });
+            });
+            
+            // Document upload button
+            document.getElementById('uploadDocumentBtn').addEventListener('click', uploadDocument);
+            
+            // Close document modal button
+            document.getElementById('closeDocumentModal').addEventListener('click', function() {
+                document.getElementById('documentModal').style.display = 'none';
+            });
+            
+            // Close document preview modal
+            document.querySelector('#documentPreviewModal .close-modal').addEventListener('click', function() {
+                document.getElementById('documentPreviewModal').style.display = 'none';
+            });
+            
+            // Undo button
+            document.getElementById('undoBtn').addEventListener('click', undoAction);
+            
+            // Redo button
+            document.getElementById('redoBtn').addEventListener('click', redoAction);
+            
+            // Task search functionality
+            document.getElementById('taskSearch').addEventListener('input', function() {
+                const searchTerm = this.value.toLowerCase();
+                const rows = document.querySelectorAll('#taskTableBody tr');
+                
+                rows.forEach(row => {
+                    const taskName = row.querySelector('td:nth-child(2)').textContent.toLowerCase();
+                    if (taskName.includes(searchTerm)) {
+                        row.style.display = '';
+                    } else {
+                        row.style.display = 'none';
+                    }
+                });
+            });
+            
+            // Status filter functionality
+            document.getElementById('statusFilter').addEventListener('change', function() {
+                const filterValue = this.value;
+                const rows = document.querySelectorAll('#taskTableBody tr');
+                
+                rows.forEach(row => {
+                    const statusBadge = row.querySelector('.status-badge');
+                    if (!statusBadge) return;
+                    
+                    const status = statusBadge.getAttribute('data-status');
+                    if (!filterValue || status === filterValue) {
+                        row.style.display = '';
+                    } else {
+                        row.style.display = 'none';
+                    }
+                });
+            });
+            
+            // Select all tasks checkbox
+            document.getElementById('selectAllTasks').addEventListener('change', toggleSelectAllTasks);
+            
+            // Bulk action buttons
+            document.getElementById('deleteSelectedTasksBtn').addEventListener('click', deleteSelectedTasks);
+            document.getElementById('markCompleteSelectedBtn').addEventListener('click', markSelectedTasksComplete);
+            document.getElementById('markInProgressSelectedBtn').addEventListener('click', markSelectedTasksInProgress);
+            document.getElementById('clearSelectionBtn').addEventListener('click', clearTaskSelection);
+        }
+        
+        // Update action row numbers
+        function updateActionRowNumbers() {
+            const rows = document.querySelectorAll('#actionsTable tbody tr');
+            rows.forEach((row, index) => {
+                row.cells[0].textContent = index + 1;
+            });
+        }
+    </script>
+</body>
+</html>
